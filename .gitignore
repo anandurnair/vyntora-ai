@@ -5,3 +5,4 @@ __pycache__/
 .venv/
 docs/Vyntora-handoff.md
 next-env.d.ts
+*.tsbuildinfo

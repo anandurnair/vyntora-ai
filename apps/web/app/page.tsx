@@ -8,6 +8,26 @@ import {
   Percent,
   Package,
   Database,
+  PanelLeft,
+  LayoutDashboard,
+  ChartPie,
+  ChartSpline,
+  Store,
+  Menu,
+  X,
+  ChevronRight,
+  Download,
+  CircleHelp,
+  CalendarDays,
+  Filter,
+  ArrowUpRight,
+  ArrowDownRight,
+  Headphones,
+  Watch,
+  Speaker,
+  Lamp,
+  Usb,
+  Activity,
 } from "lucide-react";
 type Row = {
   day: string;
@@ -43,7 +63,7 @@ function group(rows: Row[], key: "category" | "day" | "product") {
   }
   return Array.from(groups, ([name, items]) => ({ name, ...total(items) }));
 }
-const colors = ["#9c8aff", "#43d9c0", "#68aaff", "#ffaf76", "#ff85b4"];
+const colors = ["#9982ff", "#3dd8bb", "#68aaff", "#ffaf76", "#ff85b4"];
 function Trend({ rows }: { rows: Row[] }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -54,7 +74,7 @@ function Trend({ rows }: { rows: Row[] }) {
       const chart = ec.init(ref.current);
       const days = group(rows, "day");
       chart.setOption({
-        grid: { left: 65, right: 18, top: 20, bottom: 32 },
+        grid: { left: 55, right: 18, top: 20, bottom: 32 },
         tooltip: {
           renderMode: "richText",
           trigger: "axis",
@@ -64,7 +84,7 @@ function Trend({ rows }: { rows: Row[] }) {
           type: "category",
           boundaryGap: false,
           data: days.map((x) => x.name),
-          axisLabel: { color: "#9b9bb3", formatter: (d: string) => d.slice(5) },
+          axisLabel: { color: "#9b9bb3", formatter: (d: string) => pretty(d) },
           axisLine: { show: false },
           axisTick: { show: false },
         },
@@ -82,7 +102,7 @@ function Trend({ rows }: { rows: Row[] }) {
           name,
           type: "line",
           showSymbol: days.length < 3,
-          smooth: 0.23,
+          smooth: 0.33,
           color: colors[i],
           lineStyle: { width: 2.6 },
           areaStyle: {
@@ -107,6 +127,44 @@ function Trend({ rows }: { rows: Row[] }) {
     };
   }, [rows]);
   return <div ref={ref} style={{ height: 260 }} />;
+}
+
+const pretty = (date: string) =>
+  new Date(date + "T00:00:00Z").toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+const sections = ["Overview", "Sales trends", "Products", "Categories"];
+const itemIcons: Record<string, typeof Package> = {
+  "Arc headphones": Headphones,
+  "Orbit watch": Watch,
+  "Halo speaker": Speaker,
+  "Beam lamp": Lamp,
+  "Link hub": Usb,
+  "Pulse band": Activity,
+};
+function Spark({ values, color }: { values: number[]; color: string }) {
+  const series = values.slice(-30);
+  if (series.length < 2) return null;
+  const low = Math.min(...series),
+    range = Math.max(...series) - low || 1;
+  const points = series
+    .map((v, i) =>
+      [(96 * i) / (series.length - 1), 31 - (28 * (v - low)) / range].join(","),
+    )
+    .join(" ");
+  return (
+    <svg className="spark" viewBox="0 0 96 36" aria-hidden>
+      <polyline
+        points={points}
+        fill="none"
+        stroke={color}
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 export default function Page() {
   const [data, set] = useState<Row[]>([]),
@@ -156,217 +214,439 @@ export default function Page() {
       return colors[i % 5] + " " + start + "% " + offset + "%";
     })
     .join(",");
+
+  const [view, go] = useState(0),
+    [mini, collapse] = useState(false);
+  const drawer = useRef<HTMLDialogElement>(null),
+    help = useRef<HTMLDialogElement>(null);
+  const by = ["product", "day", "product", "category"][view] as
+    "product" | "day" | "category";
+  const daily = group(rows, "day");
+  const prior = total(
+    data.filter((r) => {
+      const age = (Date.parse(end) - Date.parse(r.day)) / 86400000;
+      return age >= days && age < days * 2 && (!cat || cat === r.category);
+    }),
+  );
+  const compare =
+    days &&
+    data.length &&
+    Date.parse(end) - Date.parse(data[0].day) >= (days * 2 - 1) * 86400000 &&
+    prior.units;
+  function change(i: number) {
+    const a = [t.revenue, t.profit, parseFloat(t.margin), t.units][i],
+      b = [prior.revenue, prior.profit, parseFloat(prior.margin), prior.units][
+        i
+      ];
+    if (!compare || !Number.isFinite(a + b) || (!b && i !== 2))
+      return <span>Current period</span>;
+    const d = i === 2 ? a - b : (100 * (a - b)) / Math.abs(b);
+    return (
+      <>
+        <mark className={d < 0 ? "loss" : ""}>
+          {d < 0 ? <ArrowDownRight /> : <ArrowUpRight />}
+          {Math.abs(d).toFixed(1)}
+          {i === 2 ? " pp" : "%"}
+        </mark>
+        <span>vs prior {days}d</span>
+      </>
+    );
+  }
+  function exportData() {
+    const csv = [
+      "date,product,category,units,price,cost",
+      ...rows.map((r) =>
+        [
+          r.day,
+          ...[r.product, r.category].map(
+            (x) =>
+              '"' + x.replace(/^[=+@-]/, "'$&").replaceAll('"', '""') + '"',
+          ),
+          r.units,
+          r.price / 100,
+          r.cost / 100,
+        ].join(","),
+      ),
+    ].join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.download = "vyntora-sales.csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  const menu = (
+    <nav aria-label="Workspace">
+      <strong>
+        <i /> <span>Vyntora</span>
+        <button
+          className="mobile"
+          aria-label="Close menu"
+          onClick={() => drawer.current?.close()}
+        >
+          <X />
+        </button>
+      </strong>
+      <div className="workspace">
+        <Store />
+        <div>
+          {file || "Nova Retail"}
+          <small>{file ? "Imported file" : "Demo workspace"}</small>
+        </div>
+      </div>
+      <h3>Analytics</h3>
+      {[LayoutDashboard, ChartSpline, Package, ChartPie].map((Icon, i) => (
+        <button
+          key={i}
+          title={sections[i]}
+          aria-current={view === i ? "page" : undefined}
+          onClick={() => {
+            go(i);
+            drawer.current?.close();
+            window.scrollTo(0, 0);
+          }}
+        >
+          <Icon />
+          <span>{sections[i]}</span>
+        </button>
+      ))}
+      <h3>Data</h3>
+      <button
+        title="Import sales"
+        disabled={busy}
+        onClick={() => {
+          drawer.current?.close();
+          error("");
+          dialog.current?.showModal();
+        }}
+      >
+        <Database />
+        <span>Import sales</span>
+      </button>
+      <button
+        title="Export CSV"
+        disabled={!rows.length}
+        onClick={() => {
+          exportData();
+          drawer.current?.close();
+        }}
+      >
+        <Download />
+        <span>Export CSV</span>
+      </button>
+      <button
+        className="help"
+        title="Metrics guide"
+        onClick={() => {
+          drawer.current?.close();
+          help.current?.showModal();
+        }}
+      >
+        <CircleHelp />
+        <span>Metrics guide</span>
+      </button>
+      <div className="profile">
+        <u>AN</u>
+        <div>
+          Anandu R Nair<small>Demo profile</small>
+        </div>
+      </div>
+    </nav>
+  );
   return (
-    <>
-      <header>
-        <nav>
-          <strong>
-            <i />
-            Vyntora
-          </strong>
-          <a href="#overview">Overview</a>
-          <a href="#products">Products</a>
-          <small>
-            <Database size={15} />
-            {file ? "CSV session" : "Demo data"}
-          </small>
-        </nav>
-      </header>
-      <main id="overview">
-        <section>
-          <div>
-            <h1>Sales overview</h1>
+    <div className={mini ? "shell mini" : "shell"}>
+      <aside>{menu}</aside>
+      <dialog className="drawer" ref={drawer} aria-label="Navigation">
+        {menu}
+      </dialog>
+      <div className="content">
+        <header>
+          <button
+            className="desktop"
+            aria-label="Toggle sidebar"
+            aria-expanded={!mini}
+            onClick={() => collapse(!mini)}
+          >
+            <PanelLeft />
+          </button>
+          <button
+            className="mobile"
+            aria-label="Open menu"
+            onClick={() => drawer.current?.showModal()}
+          >
+            <Menu />
+          </button>
+          <span>Analytics</span>
+          <ChevronRight />
+          {sections[view]}
+          <small>{file ? "CSV session" : "Demo data"}</small>
+        </header>
+        <main>
+          <section>
+            <div>
+              <h1>{view ? sections[view] : "Sales overview"}</h1>
+              <p>
+                {rows.length
+                  ? pretty(rows[0].day) +
+                    " " +
+                    rows[0].day.slice(0, 4) +
+                    " – " +
+                    pretty(rows.at(-1)!.day) +
+                    " " +
+                    rows.at(-1)!.day.slice(0, 4)
+                  : "No records"}
+              </p>
+            </div>
+            <div className="tools">
+              <label>
+                <Filter />
+                <select
+                  aria-label="Category"
+                  value={cat}
+                  onChange={(e) => choose(e.target.value)}
+                >
+                  <option value="">All categories</option>
+                  {Array.from(new Set(data.map((x) => x.category))).map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <CalendarDays />
+                <select
+                  aria-label="Period"
+                  value={days}
+                  onChange={(e) => period(+e.target.value)}
+                >
+                  {[7, 30, 90, 0].map((n) => (
+                    <option key={n} value={n}>
+                      {n ? "Last " + n + " days" : "All dates"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                disabled={busy}
+                onClick={() => {
+                  error("");
+                  dialog.current?.showModal();
+                }}
+              >
+                <Upload />
+                Import CSV
+              </button>
+            </div>
+          </section>
+          {file && <button onClick={() => load()}>Restore demo</button>}
+          {err && !dialog.current?.open && <p role="alert">{err}</p>}
+          {busy ? (
+            <p>Loading sales…</p>
+          ) : !rows.length ? (
+            <p>No sales found. Try all dates or a different category.</p>
+          ) : (
+            <>
+              <div className="stats">
+                {[IndianRupee, ChartNoAxesCombined, Percent, Package].map(
+                  (Icon, i) => (
+                    <article key={i}>
+                      <div className="key">
+                        <Icon color={colors[i]} />
+                        {
+                          [
+                            "Revenue",
+                            "Gross profit",
+                            "Gross margin",
+                            "Units sold",
+                          ][i]
+                        }
+                      </div>
+                      <b>
+                        {
+                          [
+                            money(t.revenue),
+                            money(t.profit),
+                            t.margin,
+                            t.units.toLocaleString("en-IN"),
+                          ][i]
+                        }
+                      </b>
+                      <div className="delta">
+                        {change(i)}
+                        <Spark
+                          color={colors[i]}
+                          values={daily.map(
+                            (d) =>
+                              [
+                                d.revenue,
+                                d.profit,
+                                parseFloat(d.margin) || 0,
+                                d.units,
+                              ][i],
+                          )}
+                        />
+                      </div>
+                    </article>
+                  ),
+                )}
+              </div>
+              {view < 2 && (
+                <div className={view ? "charts full" : "charts"}>
+                  <article>
+                    <section>
+                      <h2>Sales trend</h2>
+                      <div className="key">
+                        <em />
+                        Revenue
+                        <em style={{ background: colors[1] }} />
+                        Gross profit
+                      </div>
+                    </section>
+                    <Trend rows={rows} />
+                  </article>
+                  {!view && (
+                    <article>
+                      <h2>Revenue by category</h2>
+                      <div
+                        className="ring"
+                        style={{
+                          background: t.revenue
+                            ? "conic-gradient(" + ring + ")"
+                            : "#333",
+                        }}
+                      >
+                        <div>
+                          {cats.length}
+                          <span>Categories</span>
+                        </div>
+                      </div>
+                      <div className="legend">
+                        {cats.map((x, i) => (
+                          <div className="key" key={x.name}>
+                            <em style={{ background: colors[i % 5] }} />
+                            {x.name}
+                            <span>
+                              {t.revenue
+                                ? ((x.revenue / t.revenue) * 100).toFixed(1) +
+                                  "%"
+                                : "—"}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </article>
+                  )}
+                </div>
+              )}
+              <article id="products">
+                <h2>
+                  <Layers />
+                  {
+                    [
+                      "Product performance",
+                      "Daily breakdown",
+                      "Product performance",
+                      "Category performance",
+                    ][view]
+                  }
+                </h2>
+                <div className="scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>
+                          {["Product", "Date", "Product", "Category"][view]}
+                        </th>
+                        <th>Units</th>
+                        <th>Revenue {view !== 1 ? "↓" : ""}</th>
+                        <th>Cost of goods</th>
+                        <th>Gross profit</th>
+                        <th>Margin</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {group(rows, by)
+                        .sort((a, b) =>
+                          view === 1
+                            ? b.name.localeCompare(a.name)
+                            : b.revenue - a.revenue,
+                        )
+                        .map((x) => (
+                          <tr key={x.name}>
+                            <td>
+                              <div className="product">
+                                {by === "product" &&
+                                  (() => {
+                                    const Icon = Object.hasOwn(
+                                      itemIcons,
+                                      x.name,
+                                    )
+                                      ? itemIcons[x.name]
+                                      : Package;
+                                    return <Icon />;
+                                  })()}
+                                {x.name}
+                              </div>
+                            </td>
+                            <td>{x.units}</td>
+                            <td>{money(x.revenue)}</td>
+                            <td>{money(x.revenue - x.profit)}</td>
+                            <td>{money(x.profit)}</td>
+                            <td>{x.margin}</td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+            </>
+          )}
+          <dialog ref={dialog}>
+            <h2>Import sales</h2>
             <p>
-              {file || "Nova Retail"}　/　
-              {rows.length
-                ? rows[0].day + " – " + rows.at(-1)?.day
-                : "No records"}
+              Use a sample UTF-8 CSV up to 1 MB. Prices and costs are per unit
+              in INR. The API validates your file without saving it. Refresh to
+              reset.
             </p>
-          </div>
-          <div className="tools">
-            <select
-              aria-label="Category"
-              value={cat}
-              onChange={(e) => choose(e.target.value)}
+            <a
+              download="sample.csv"
+              href="data:text/csv,date,product,category,units,price,cost%0A2026-06-01,Arc,Audio,3,100,60"
             >
-              <option value="">All categories</option>
-              {Array.from(new Set(data.map((x) => x.category))).map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-            <select
-              aria-label="Period"
-              value={days}
-              onChange={(e) => period(+e.target.value)}
-            >
-              {[7, 30, 90, 0].map((n) => (
-                <option key={n} value={n}>
-                  {n ? n + " days" : "All dates"}
-                </option>
-              ))}
-            </select>
-            <button
+              Download template
+            </a>
+            <input
+              type="file"
+              accept=".csv"
               disabled={busy}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) load(f);
+                e.target.value = "";
+              }}
+            />
+            {err && <p role="alert">{err}</p>}
+            <button
               onClick={() => {
                 error("");
-                dialog.current?.showModal();
+                dialog.current?.close();
               }}
             >
-              <Upload />
-              Import CSV
+              Close
             </button>
-          </div>
-        </section>
-        {file && <button onClick={() => load()}>Restore demo</button>}
-        {err && !dialog.current?.open && <p role="alert">{err}</p>}
-        {busy ? (
-          <p>Loading sales…</p>
-        ) : !rows.length ? (
-          <p>No sales found. Try all dates or a different category.</p>
-        ) : (
-          <>
-            <div className="stats">
-              {[IndianRupee, ChartNoAxesCombined, Percent, Package].map(
-                (Icon, i) => (
-                  <article key={i}>
-                    <div className="key">
-                      <Icon color={colors[i]} />
-                      {
-                        [
-                          "Revenue",
-                          "Gross profit",
-                          "Gross margin",
-                          "Units sold",
-                        ][i]
-                      }
-                    </div>
-                    <b>
-                      {
-                        [
-                          money(t.revenue),
-                          money(t.profit),
-                          t.margin,
-                          t.units.toLocaleString("en-IN"),
-                        ][i]
-                      }
-                    </b>
-                  </article>
-                ),
-              )}
-            </div>
-            <div className="charts">
-              <article>
-                <section>
-                  <h2>Sales trend</h2>
-                  <div className="key">
-                    <em />
-                    Revenue
-                    <em style={{ background: colors[1] }} />
-                    Gross profit
-                  </div>
-                </section>
-                <Trend rows={rows} />
-              </article>
-              <article>
-                <h2>Revenue mix</h2>
-                <div
-                  className="ring"
-                  style={{
-                    background: t.revenue
-                      ? "conic-gradient(" + ring + ")"
-                      : "#333",
-                  }}
-                >
-                  <div>
-                    {cats.length}
-                    <span>Categories</span>
-                  </div>
-                </div>
-                <div className="legend">
-                  {cats.map((x, i) => (
-                    <div className="key" key={x.name}>
-                      <em style={{ background: colors[i % 5] }} />
-                      {x.name}
-                      <span>
-                        {t.revenue
-                          ? ((x.revenue / t.revenue) * 100).toFixed(1) + "%"
-                          : "—"}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </article>
-            </div>
-            <article id="products">
-              <h2>
-                <Layers />
-                Product performance
-              </h2>
-              <div className="scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Product</th>
-                      <th>Units</th>
-                      <th>Revenue ↓</th>
-                      <th>Cost of goods</th>
-                      <th>Gross profit</th>
-                      <th>Margin</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {group(rows, "product")
-                      .sort((a, b) => b.revenue - a.revenue)
-                      .map((x) => (
-                        <tr key={x.name}>
-                          <td>{x.name}</td>
-                          <td>{x.units}</td>
-                          <td>{money(x.revenue)}</td>
-                          <td>{money(x.revenue - x.profit)}</td>
-                          <td>{money(x.profit)}</td>
-                          <td>{x.margin}</td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-            </article>
-          </>
-        )}
-        <dialog ref={dialog}>
-          <h2>Import sales</h2>
-          <p>
-            Use a sample UTF-8 CSV up to 1 MB. Prices and costs are per unit in
-            INR. The API validates your file without saving it. Refresh to
-            reset.
-          </p>
-          <a
-            download="sample.csv"
-            href="data:text/csv,date,product,category,units,price,cost%0A2026-06-01,Arc,Audio,3,100,60"
-          >
-            Download template
-          </a>
-          <input
-            type="file"
-            accept=".csv"
-            disabled={busy}
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) load(f);
-              e.target.value = "";
-            }}
-          />
-          {err && <p role="alert">{err}</p>}
-          <button
-            onClick={() => {
-              error("");
-              dialog.current?.close();
-            }}
-          >
-            Close
-          </button>
-        </dialog>
-      </main>
-    </>
+          </dialog>
+          <dialog ref={help}>
+            <h2>Metrics guide</h2>
+            <p>
+              Revenue is units sold × unit price. Gross profit subtracts the
+              cost of goods sold. Gross margin divides gross profit by revenue.
+            </p>
+            <p>
+              Windows end at the latest sale in the file. Changes compare the
+              preceding equal period. Margin changes use percentage points (pp).
+              Sparklines show up to 30 recorded days.
+            </p>
+            <button onClick={() => help.current?.close()}>Close</button>
+          </dialog>
+        </main>
+      </div>
+    </div>
   );
 }
