@@ -1,3 +1,11 @@
+from datetime import datetime
+from zipfile import ZipFile
+from openpyxl import load_workbook
+from starlette.concurrency import run_in_threadpool
+from collections import defaultdict
+import json
+
+
 import csv
 import io
 import random
@@ -54,14 +62,100 @@ def demo():
     return rows
 
 
-@app.post("/api/import")
-async def upload(request: Request):
+async def bounded_body(request, limit):
     data = bytearray()
     async for part in request.stream():
-        if len(data)+len(part)>1000000:
-            raise HTTPException(413,"Choose a CSV under 1 MB.")
+        if len(data) + len(part) > limit:
+            raise HTTPException(413, "Request exceeds size limit.")
         data.extend(part)
+    return bytes(data)
+
+
+def excel(data):
+    stream = io.BytesIO(data)
+    with ZipFile(stream) as package:
+        files = package.infolist()
+        if (len(files) > 150 or sum(f.file_size for f in files) > 12000000
+                or any(f.filename.lower().endswith(".bin") for f in files)):
+            raise HTTPException(422, "Use a smaller workbook without macros.")
+    book = load_workbook(stream, read_only=True, keep_links=False)
+    try:
+        if len(book.sheetnames) != 1 or not book.worksheets:
+            raise HTTPException(422, "Provide exactly one worksheet.")
+        sheet = book.worksheets[0]
+        sheet.reset_dimensions()
+        output = io.StringIO()
+        writer = csv.writer(output)
+        for i, row in enumerate(sheet.rows, 1):
+            if i > 10001 or len(row) > 6:
+                raise HTTPException(422, "Expected six columns and up to 10,000 sales.")
+            values = []
+            for cell in row:
+                if cell.data_type in ("f", "e"):
+                    raise HTTPException(422, f"Replace formulas or errors with values on row {i}.")
+                v = cell.value
+                values.append(v.date() if isinstance(v, datetime) else v)
+            if any(v is not None for v in values):
+                writer.writerow(values)
+            if output.tell() > 4000000:
+                raise HTTPException(422, "Worksheet exceeds text limit.")
+        return parse(output.getvalue())
+    finally:
+        book.close()
+
+
+def decode_sales(data):
+    if data.startswith(b"PK"):
+        try:
+            return excel(data)
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(422, "Cannot read workbook. Save as XLSX without encryption.") from exc
     try:
         return parse(data.decode())
     except UnicodeError:
-        raise HTTPException(422,"Save as UTF-8 CSV.")
+        raise HTTPException(422, "Save as UTF-8 CSV or XLSX.")
+
+
+@app.post("/api/import")
+async def upload(request: Request):
+    return await run_in_threadpool(decode_sales, await bounded_body(request, 1000000))
+
+
+def summarize(body):
+    # Only dates, category and numeric fields are needed for KPI comparisons.
+    try:
+        rows = json.loads(body)
+        if not isinstance(rows, list) or not 1 <= len(rows) <= 10000:
+            raise ValueError
+        end = max(date.fromisoformat(row[0]) for row in rows)
+        totals = defaultdict(lambda: dict(revenue=0, profit=0, units=0))
+        exposure = 0
+        for day, category, units, price, cost in rows:
+            if (not isinstance(category, str) or not 1 <= len(category) <= 60
+                    or any(type(x) is not int for x in (units, price, cost))
+                    or not 1 <= units <= 99999 or min(price,cost) < 0
+                    or max(price,cost) > 99999999):
+                raise ValueError
+            exposure += units * max(price,cost)
+            if exposure > 2**53-1:
+                raise ValueError
+            age = (end - date.fromisoformat(day)).days
+            for period in (0, 7, 30, 90):
+                if period and age >= period * 2:
+                    continue
+                window = -period if period and age >= period else period
+                for key in ("", category):
+                    item = totals[window, key]
+                    item["units"] += units
+                    item["revenue"] += price * units
+                    item["profit"] += (price - cost) * units
+        return [dict(days=d, category=c, **v) for (d,c),v in totals.items()]
+    except (ValueError, TypeError, KeyError, IndexError, RecursionError, OverflowError):
+        raise HTTPException(422, "Invalid sales for analysis.")
+
+
+@app.post("/api/analytics")
+async def analytics(request: Request):
+    return await run_in_threadpool(summarize, await bounded_body(request, 5000000))

@@ -20,7 +20,7 @@ In another terminal run
 Open http://localhost:3000. Next.js proxies /api to FastAPI. Set API_URL before building for another backend. Run npm run build and npm start to test production mode.
 
 ## Data contract
-GET /api/demo generates 180 days of repeatable sales. POST /api/import accepts raw UTF-8 CSV with the exact header below. Maximum 1 MB and 10,000 rows. Use synthetic data only. Guest imports are temporary. Signed-in workspace imports are saved in Supabase after validation.
+GET /api/demo generates 180 days of repeatable sales. POST /api/import accepts raw UTF-8 CSV or single-sheet XLSX with the exact header below. Use values only, with ISO dates or Excel date cells. Maximum 1 MB and 10,000 rows. Use synthetic data only. Guest imports are temporary. Signed-in workspace imports are saved in Supabase after validation.
 
     date,product,category,units,price,cost
     2026-06-01,Arc,Audio,3,100,60
@@ -40,3 +40,8 @@ Choose Sign in → Create account. Confirm your email if prompted. Create a work
 Owners can grant access by verified account email. Editors can import, viewers can read and export. Refresh after membership changes. Test isolation with two accounts in separate browser profiles. The SQL fixtures in tests/isolation.sql are for a disposable local database only.
 
 The FastAPI validation endpoint remains public and stateless. Configure HTTPS, request limits and abuse protection before taking production uploads. Database access uses the browser session and row-level security. No service key is needed.
+
+## Analytics
+POST /api/analytics takes a JSON array of [ISO date, category, units, unit price in paise, unit cost in paise] rows. It returns revenue, gross profit and units by category and across all categories (empty category). Positive day counts indicate current 7, 30 or 90 day windows. Negative counts indicate the immediately preceding window. Zero represents the full report.
+
+The dashboard requests these metrics once on load or import, including when reopening saved reports. FastAPI receives those fields for calculation without storing them. Names of products are omitted from analytics requests. Charts, tables and margin formatting remain in the browser. Restart both services after updating the Python dependencies.

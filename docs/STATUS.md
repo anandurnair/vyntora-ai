@@ -5,7 +5,7 @@ Verified the production build, three Python tests and Chromium checks for catego
 
 ## Engineering questions
 - Why integer paise? Decimal parsing avoids floating point rounding during conversion and totals stay within the JavaScript safe integer range.
-- Why aggregate in the browser? The demo is limited to 10,000 rows. For larger inputs, move aggregation to indexed database queries.
+- FastAPI aggregates current and previous KPI windows on report load. Charts and tables group the filtered rows locally for interactive sorting.
 - Why avoid averaging product margins? Products have different sales volumes. Divide total gross profit by total revenue.
 
 ## Next

@@ -227,6 +227,27 @@ function Dashboard({ account }: { account: Account }) {
   const [sort, order] = useState({ column: 2, dir: -1 });
   const request = useRef<AbortController | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  type KPI = {
+    days: number;
+    category: string;
+    units: number;
+    revenue: number;
+    profit: number;
+  };
+  const [metrics, updateMetrics] = useState<KPI[]>([]);
+  async function analyze(input: Row[], signal: AbortSignal): Promise<KPI[]> {
+    const response = await fetch("/api/analytics", {
+      method: "POST",
+      signal,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(
+        input.map((r) => [r.day, r.category, r.units, r.price, r.cost]),
+      ),
+    });
+    if (!response.ok)
+      throw Error("Sales analysis failed. Check the API and retry.");
+    return response.json();
+  }
   async function load(f?: File, requested?: string) {
     request.current?.abort();
     const task = new AbortController();
@@ -260,6 +281,9 @@ function Dashboard({ account }: { account: Account }) {
         if (read.error || !read.data)
           throw Error(read.error?.message || "Import unavailable");
         if (task.signal.aborted) return;
+        const stats = await analyze(read.data, task.signal);
+        if (task.signal.aborted) return;
+        updateMetrics(stats);
         set(read.data);
         label(info.filename);
         setBatch(info.id);
@@ -278,6 +302,8 @@ function Dashboard({ account }: { account: Account }) {
         );
       const result = await res.json();
       if (task.signal.aborted) return;
+      const stats = await analyze(result, task.signal);
+      if (task.signal.aborted) return;
       if (space && f) {
         const saved = await db!.rpc("save_sales", {
           w: space.id,
@@ -288,6 +314,7 @@ function Dashboard({ account }: { account: Account }) {
         if (task.signal.aborted) return;
         setBatch(saved.data);
       }
+      updateMetrics(stats);
       set(result);
       label(f?.name || "");
       choose("");
@@ -310,7 +337,17 @@ function Dashboard({ account }: { account: Account }) {
       (!days || Date.parse(end) - Date.parse(r.day) < days * 86400000) &&
       (!cat || r.category === cat),
   );
-  const t = total(rows),
+  function metric(window: number) {
+    const item = metrics.find((m) => m.days === window && m.category === cat);
+    if (!item) return total([]);
+    return {
+      ...item,
+      margin: item.revenue
+        ? ((item.profit / item.revenue) * 100).toFixed(1) + "%"
+        : "—",
+    };
+  }
+  const t = metric(days),
     cats = group(rows, "category").sort((a, b) => b.revenue - a.revenue);
   let offset = 0;
   const mix =
@@ -362,12 +399,7 @@ function Dashboard({ account }: { account: Account }) {
     return sort.dir * (value(a) - value(b));
   }
   const daily = group(rows, "day");
-  const prior = total(
-    data.filter((r) => {
-      const age = (Date.parse(end) - Date.parse(r.day)) / 86400000;
-      return age >= days && age < days * 2 && (!cat || cat === r.category);
-    }),
-  );
+  const prior = metric(-days);
   const compare =
     days &&
     data.length &&
@@ -532,7 +564,7 @@ function Dashboard({ account }: { account: Account }) {
           <ChevronRight />
           {sections[view]}
           <small>
-            {space ? space.role : file ? "CSV session" : "Demo data"}
+            {space ? space.role : file ? "Temporary import" : "Demo data"}
           </small>
           <button
             className="theme"
@@ -603,7 +635,7 @@ function Dashboard({ account }: { account: Account }) {
                 }}
               >
                 <Upload />
-                Import CSV
+                Import sales
               </button>
             </div>
           </section>
@@ -630,7 +662,7 @@ function Dashboard({ account }: { account: Account }) {
               <p>
                 {viewer
                   ? "An editor or owner can import sales here."
-                  : "Select Import CSV to add your first sales report."}
+                  : "Select Import sales to add your first sales report."}
               </p>
             </article>
           ) : !rows.length ? (
@@ -873,7 +905,9 @@ function Dashboard({ account }: { account: Account }) {
           <dialog
             ref={dialog}
             aria-labelledby="import-title"
-            onCancel={(event) => { if (busy && space) event.preventDefault(); }}
+            onCancel={(event) => {
+              if (busy && space) event.preventDefault();
+            }}
             onClose={() => {
               request.current?.abort();
               pick(undefined);
@@ -906,16 +940,18 @@ function Dashboard({ account }: { account: Account }) {
               </p>
               <label className="upload">
                 <FileSpreadsheet />
-                <strong>{selected?.name || "Choose a CSV file"}</strong>
+                <strong>
+                  {selected?.name || "Choose CSV or Excel (.xlsx)"}
+                </strong>
                 <span>
                   {selected
                     ? "Click to change file"
-                    : "UTF-8 · Up to 1 MB · 10,000 rows"}
+                    : "One sheet · Values only · Up to 1 MB · 10,000 rows"}
                 </span>
                 <input
-                  aria-label="Sales CSV"
+                  aria-label="Sales CSV or Excel"
                   type="file"
-                  accept=".csv"
+                  accept=".csv,.xlsx"
                   disabled={viewer || busy}
                   onChange={(e) => {
                     pick(e.target.files?.[0]);
