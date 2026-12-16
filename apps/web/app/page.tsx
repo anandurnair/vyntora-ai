@@ -1,4 +1,5 @@
 "use client";
+import Picker from "./Picker";
 import { useEffect, useState, useRef } from "react";
 import {
   Sun,
@@ -14,7 +15,8 @@ import {
   Percent,
   Package,
   Database,
-  PanelLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
   LayoutDashboard,
   ChartPie,
   ChartSpline,
@@ -358,6 +360,15 @@ export default function Page() {
       <strong>
         <i /> <span>Vyntora</span>
         <button
+          className="desktop"
+          aria-expanded={!mini}
+          title={mini ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={mini ? "Expand sidebar" : "Collapse sidebar"}
+          onClick={() => collapse(!mini)}
+        >
+          {mini ? <PanelLeftOpen /> : <PanelLeftClose />}
+        </button>
+        <button
           className="mobile"
           aria-label="Close menu"
           onClick={() => drawer.current?.close()}
@@ -442,14 +453,6 @@ export default function Page() {
       <div className="content">
         <header>
           <button
-            className="desktop"
-            aria-label="Toggle sidebar"
-            aria-expanded={!mini}
-            onClick={() => collapse(!mini)}
-          >
-            <PanelLeft />
-          </button>
-          <button
             className="mobile"
             aria-label="Open menu"
             onClick={() => drawer.current?.showModal()}
@@ -487,33 +490,40 @@ export default function Page() {
               </p>
             </div>
             <div className="tools">
-              <label>
-                <Filter />
-                <select
-                  aria-label="Category"
-                  value={cat}
-                  onChange={(e) => choose(e.target.value)}
-                >
-                  <option value="">All categories</option>
-                  {Array.from(new Set(data.map((x) => x.category))).map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <CalendarDays />
-                <select
-                  aria-label="Period"
-                  value={days}
-                  onChange={(e) => period(+e.target.value)}
-                >
-                  {[7, 30, 90, 0].map((n) => (
-                    <option key={n} value={n}>
-                      {n ? "Last " + n + " days" : "All dates"}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <Picker
+                name="Category"
+                icon={Filter}
+                value={cat ? "cat:" + cat : "all"}
+                onChange={(v) => choose(v === "all" ? "" : v.slice(4))}
+                options={[
+                  { value: "all", label: "All categories" },
+                  ...Array.from(new Set(data.map((r) => r.category)))
+                    .sort()
+                    .map((label) => ({ label, value: "cat:" + label })),
+                ]}
+              />
+              <Picker
+                name="Period"
+                icon={CalendarDays}
+                value={String(days)}
+                onChange={(v) => period(Number(v))}
+                options={[7, 30, 90, 0].map((n) => {
+                  const start = n
+                    ? new Date(Date.parse(end) - (n - 1) * 86400000)
+                        .toISOString()
+                        .slice(0, 10)
+                    : data[0]?.day;
+                  const format = (d: string) => pretty(d) + " " + d.slice(0, 4);
+                  return {
+                    value: String(n),
+                    label: n ? "Last " + n + " days" : "All dates",
+                    description:
+                      data.length && start
+                        ? format(start) + " – " + format(end)
+                        : undefined,
+                  };
+                })}
+              />
               <button
                 disabled={busy}
                 onClick={() => {
@@ -655,23 +665,34 @@ export default function Page() {
                     ][view]
                   }
                 </h2>
-                <select
-                  aria-label="Sort by"
+                <Picker
+                  name="Sort by"
                   className="sort"
+                  icon={ArrowUpDown}
                   value={sort.column + ":" + sort.dir}
-                  onChange={(e) => {
-                    const [column, dir] = e.target.value.split(":").map(Number);
+                  onChange={(v) => {
+                    const [column, dir] = v.split(":").map(Number);
                     order({ column, dir });
                   }}
-                >
-                  {columns.flatMap((c, i) =>
-                    [-1, 1].map((d) => (
-                      <option key={i + ":" + d} value={i + ":" + d}>
-                        {c} {d === 1 ? "↑" : "↓"}
-                      </option>
-                    )),
+                  options={columns.flatMap((c, i) =>
+                    [-1, 1].map((d) => ({
+                      value: i + ":" + d,
+                      label: c + (d === 1 ? " ↑" : " ↓"),
+                      description:
+                        i === 0
+                          ? view === 1
+                            ? d === 1
+                              ? "Oldest first"
+                              : "Newest first"
+                            : d === 1
+                              ? "A to Z"
+                              : "Z to A"
+                          : d === 1
+                            ? "Low to high"
+                            : "High to low",
+                    })),
                   )}
-                </select>
+                />
                 <div
                   className="scroll"
                   tabIndex={0}
