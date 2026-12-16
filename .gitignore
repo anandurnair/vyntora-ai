@@ -4,3 +4,4 @@ node_modules/
 __pycache__/
 .venv/
 docs/Vyntora-handoff.md
+next-env.d.ts
