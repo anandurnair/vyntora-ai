@@ -183,7 +183,26 @@ function Spark({ values, color }: { values: number[]; color: string }) {
     </svg>
   );
 }
+import {
+  Accounts,
+  AccountButton,
+  db,
+  Snapshots,
+  type Account,
+} from "./Workspace";
 export default function Page() {
+  return (
+    <Accounts>
+      {(account) => (
+        <Dashboard key={account.space?.id || "demo"} account={account} />
+      )}
+    </Accounts>
+  );
+}
+function Dashboard({ account }: { account: Account }) {
+  const space = account.space,
+    viewer = space?.role === "viewer";
+  const [batch, setBatch] = useState("");
   const [light, setLight] = useState(true);
   const colors = light ? lightColors : darkColors;
   useEffect(() => {
@@ -208,7 +227,7 @@ export default function Page() {
   const [sort, order] = useState({ column: 2, dir: -1 });
   const request = useRef<AbortController | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  async function load(f?: File) {
+  async function load(f?: File, requested?: string) {
     request.current?.abort();
     const task = new AbortController();
     request.current = task;
@@ -216,6 +235,38 @@ export default function Page() {
     error("");
     try {
       if (f && f.size > 1000000) throw Error("Choose a file under 1 MB.");
+      if (space && !f) {
+        let query = db!
+          .from("sales_imports")
+          .select("id,filename")
+          .eq("workspace_id", space.id);
+        if (requested) query = query.eq("id", requested);
+        const { data: info, error: failure } = await query
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .abortSignal(task.signal)
+          .maybeSingle();
+        if (failure) throw Error(failure.message);
+        if (task.signal.aborted) return;
+        if (!info) {
+          set([]);
+          label("");
+          setBatch("");
+          return;
+        }
+        const read = await db!
+          .rpc("read_sales", { w: space.id, batch: info.id })
+          .abortSignal(task.signal);
+        if (read.error || !read.data)
+          throw Error(read.error?.message || "Import unavailable");
+        if (task.signal.aborted) return;
+        set(read.data);
+        label(info.filename);
+        setBatch(info.id);
+        choose("");
+        period(0);
+        return;
+      }
       const res = await fetch(f ? "/api/import" : "/api/demo", {
         signal: task.signal,
         ...(f ? { method: "POST", body: f } : {}),
@@ -227,6 +278,16 @@ export default function Page() {
         );
       const result = await res.json();
       if (task.signal.aborted) return;
+      if (space && f) {
+        const saved = await db!.rpc("save_sales", {
+          w: space.id,
+          filename: f.name,
+          entries: result,
+        });
+        if (saved.error) throw Error(saved.error.message);
+        if (task.signal.aborted) return;
+        setBatch(saved.data);
+      }
       set(result);
       label(f?.name || "");
       choose("");
@@ -241,6 +302,7 @@ export default function Page() {
   }
   useEffect(() => {
     load();
+    return () => request.current?.abort();
   }, []);
   const end = data.at(-1)?.day || "2000-01-01";
   const rows = data.filter(
@@ -379,8 +441,10 @@ export default function Page() {
       <div className="workspace">
         <Store />
         <div>
-          {file || "Nova Retail"}
-          <small>{file ? "Imported file" : "Demo workspace"}</small>
+          {space?.name || file || "Nova Retail"}
+          <small>
+            {space ? space.role : file ? "Imported file" : "Demo workspace"}
+          </small>
         </div>
       </div>
       <h3>Analytics</h3>
@@ -404,7 +468,7 @@ export default function Page() {
       <h3>Data</h3>
       <button
         title="Import sales"
-        disabled={busy}
+        disabled={viewer || busy}
         onClick={() => {
           drawer.current?.close();
           error("");
@@ -437,10 +501,15 @@ export default function Page() {
         <span>Metrics guide</span>
       </button>
       <div className="profile">
-        <u>AN</u>
-        <div>
-          Anandu R Nair<small>Demo profile</small>
-        </div>
+        <AccountButton
+          account={{
+            ...account,
+            open: () => {
+              drawer.current?.close();
+              account.open();
+            },
+          }}
+        />
       </div>
     </nav>
   );
@@ -462,7 +531,9 @@ export default function Page() {
           <span>Analytics</span>
           <ChevronRight />
           {sections[view]}
-          <small>{file ? "CSV session" : "Demo data"}</small>
+          <small>
+            {space ? space.role : file ? "CSV session" : "Demo data"}
+          </small>
           <button
             className="theme"
             title={light ? "Switch to dark mode" : "Switch to light mode"}
@@ -525,7 +596,7 @@ export default function Page() {
                 })}
               />
               <button
-                disabled={busy}
+                disabled={viewer || busy}
                 onClick={() => {
                   error("");
                   dialog.current?.showModal();
@@ -536,10 +607,32 @@ export default function Page() {
               </button>
             </div>
           </section>
-          {file && <button onClick={() => load()}>Restore demo</button>}
+          {space && (
+            <div className="snapshots">
+              <span>{file || space.name}</span>
+              <Snapshots
+                key={batch}
+                id={space.id}
+                active={batch}
+                onSelect={(id) => load(undefined, id)}
+              />
+            </div>
+          )}
+          {!space && file && (
+            <button onClick={() => load()}>Restore demo</button>
+          )}
           {err && !dialog.current?.open && <p role="alert">{err}</p>}
           {busy ? (
             <p role="status">Loading sales…</p>
+          ) : space && !data.length && !err ? (
+            <article className="empty">
+              <h2>Welcome to {space.name}</h2>
+              <p>
+                {viewer
+                  ? "An editor or owner can import sales here."
+                  : "Select Import CSV to add your first sales report."}
+              </p>
+            </article>
           ) : !rows.length ? (
             <article className="empty">
               <h2>
@@ -780,6 +873,7 @@ export default function Page() {
           <dialog
             ref={dialog}
             aria-labelledby="import-title"
+            onCancel={(event) => { if (busy && space) event.preventDefault(); }}
             onClose={() => {
               request.current?.abort();
               pick(undefined);
@@ -799,14 +893,16 @@ export default function Page() {
                   type="button"
                   className="close"
                   aria-label="Close import"
+                  disabled={busy && !!space}
                   onClick={() => dialog.current?.close()}
                 >
                   <X />
                 </button>
               </section>
               <p>
-                Use sample data only. Importing replaces this view until you
-                refresh. The server validates your file without saving it.
+                {space
+                  ? "Validated sales will be saved as a new report visible to all workspace members."
+                  : "Use sample data only. This temporary import clears when you refresh."}
               </p>
               <label className="upload">
                 <FileSpreadsheet />
@@ -820,7 +916,7 @@ export default function Page() {
                   aria-label="Sales CSV"
                   type="file"
                   accept=".csv"
-                  disabled={busy}
+                  disabled={viewer || busy}
                   onChange={(e) => {
                     pick(e.target.files?.[0]);
                     error("");
@@ -839,11 +935,12 @@ export default function Page() {
                 <button
                   type="button"
                   className="secondary"
+                  disabled={busy && !!space}
                   onClick={() => dialog.current?.close()}
                 >
                   Cancel
                 </button>
-                <button disabled={busy || !selected}>
+                <button disabled={viewer || busy || !selected}>
                   {busy ? "Importing…" : "Import sales"}
                 </button>
               </footer>

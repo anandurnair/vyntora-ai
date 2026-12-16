@@ -1028,3 +1028,57 @@ button.picker[data-state="open"] {
     max-width: 90%;
   }
 }
+.account form,
+.account label {
+  display: grid;
+  gap: 10px;
+  margin-block: 12px;
+}
+.account input,
+.account select {
+  position: static;
+  opacity: 1;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  padding: 10px;
+  color: var(--ink);
+  background: var(--soft);
+  border-radius: 8px;
+  cursor: auto;
+  font: inherit;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+.account button {
+  overflow-wrap: anywhere;
+}
+.account h3 {
+  margin: 8px 0 0;
+}
+.account p {
+  overflow-wrap: anywhere;
+}
+.account [role="status"] {
+  color: var(--brand);
+}
+.profile button {
+  min-width: 0;
+  flex: 1;
+  padding: 0 6px;
+}
+.profile button span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.snapshots {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 14px 0;
+  flex-wrap: wrap;
+}
+.snapshots span {
+  color: var(--text);
+}

@@ -20,9 +20,23 @@ In another terminal run
 Open http://localhost:3000. Next.js proxies /api to FastAPI. Set API_URL before building for another backend. Run npm run build and npm start to test production mode.
 
 ## Data contract
-GET /api/demo generates 180 days of repeatable sales. POST /api/import accepts raw UTF-8 CSV with the exact header below. Maximum 1 MB and 10,000 rows. Use synthetic data only. There is no authentication or persistent storage yet.
+GET /api/demo generates 180 days of repeatable sales. POST /api/import accepts raw UTF-8 CSV with the exact header below. Maximum 1 MB and 10,000 rows. Use synthetic data only. Guest imports are temporary. Signed-in workspace imports are saved in Supabase after validation.
 
     date,product,category,units,price,cost
     2026-06-01,Arc,Audio,3,100,60
 
 Each row represents units sold on one date. Unit price and unit cost are INR with up to two decimal places. The API returns integer paise. The dashboard sums units times unit price for revenue and subtracts units times unit cost for gross profit. Margin is total gross profit divided by total revenue. Zero revenue gives an undefined margin. Date windows end at the latest date in the file. Only dates with records are plotted. Use distinct product names for distinct products.
+
+## Connect accounts
+For a fresh Supabase instance apply the SQL in supabase/migrations in filename order once. Skip this step on an instance with these migrations already installed. Enable email and password authentication. Add http://localhost:3000 and your deployed origin to the allowed redirect URLs in Authentication → URL Configuration.
+
+Create apps/web/.env.local using the project Connect panel and restart Next.js. Set the same variables before building a hosted frontend. Use only the public publishable key here.
+
+    NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME
+
+Choose Sign in → Create account. Confirm your email if prompted. Create a workspace and upload the CSV example above. Refresh and check for ₹300 revenue and ₹120 gross profit. Each file creates a separate report. The newest loads by default and the picker offers the most recent 100 reports. Only normalized rows and metadata are stored, not the raw file.
+
+Owners can grant access by verified account email. Editors can import, viewers can read and export. Refresh after membership changes. Test isolation with two accounts in separate browser profiles. The SQL fixtures in tests/isolation.sql are for a disposable local database only.
+
+The FastAPI validation endpoint remains public and stateless. Configure HTTPS, request limits and abuse protection before taking production uploads. Database access uses the browser session and row-level security. No service key is needed.
