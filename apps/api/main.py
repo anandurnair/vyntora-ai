@@ -14,7 +14,9 @@ from datetime import date, timedelta
 from decimal import Decimal
 from fastapi import FastAPI, HTTPException, Request
 
+from knowledge import router as knowledge_router
 app = FastAPI(title="Vyntora")
+app.include_router(knowledge_router)
 columns = ["date", "product", "category", "units", "price", "cost"]
 
 

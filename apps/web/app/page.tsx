@@ -1,4 +1,6 @@
 "use client";
+import Knowledge from "./Knowledge";
+import { BookOpen } from "lucide-react";
 import Picker from "./Picker";
 import { useEffect, useState, useRef } from "react";
 import {
@@ -152,7 +154,13 @@ const pretty = (date: string) =>
     month: "short",
     timeZone: "UTC",
   });
-const sections = ["Overview", "Sales trends", "Products", "Categories"];
+const sections = [
+  "Overview",
+  "Sales trends",
+  "Products",
+  "Categories",
+  "Knowledge",
+];
 const itemIcons: Record<string, typeof Package> = {
   "Arc headphones": Headphones,
   "Orbit watch": Watch,
@@ -480,23 +488,25 @@ function Dashboard({ account }: { account: Account }) {
         </div>
       </div>
       <h3>Analytics</h3>
-      {[LayoutDashboard, ChartSpline, Package, ChartPie].map((Icon, i) => (
-        <button
-          key={i}
-          title={sections[i]}
-          aria-label={sections[i]}
-          aria-current={view === i ? "page" : undefined}
-          onClick={() => {
-            order({ column: i === 1 ? 0 : 2, dir: -1 });
-            go(i);
-            drawer.current?.close();
-            window.scrollTo(0, 0);
-          }}
-        >
-          <Icon />
-          <span>{sections[i]}</span>
-        </button>
-      ))}
+      {[LayoutDashboard, ChartSpline, Package, ChartPie, BookOpen].map(
+        (Icon, i) => (
+          <button
+            key={i}
+            title={sections[i]}
+            aria-label={sections[i]}
+            aria-current={view === i ? "page" : undefined}
+            onClick={() => {
+              order({ column: i === 1 ? 0 : 2, dir: -1 });
+              go(i);
+              drawer.current?.close();
+              window.scrollTo(0, 0);
+            }}
+          >
+            <Icon />
+            <span>{sections[i]}</span>
+          </button>
+        ),
+      )}
       <h3>Data</h3>
       <button
         title="Import sales"
@@ -577,329 +587,339 @@ function Dashboard({ account }: { account: Account }) {
           </button>
         </header>
         <main>
-          <section>
-            <div>
-              <h1>{view ? sections[view] : "Sales overview"}</h1>
-              <p>
-                {rows.length
-                  ? pretty(rows[0].day) +
-                    " " +
-                    rows[0].day.slice(0, 4) +
-                    " – " +
-                    pretty(rows.at(-1)!.day) +
-                    " " +
-                    rows.at(-1)!.day.slice(0, 4)
-                  : "No records"}
-              </p>
-            </div>
-            <div className="tools">
-              <Picker
-                name="Category"
-                icon={Filter}
-                value={cat ? "cat:" + cat : "all"}
-                onChange={(v) => choose(v === "all" ? "" : v.slice(4))}
-                options={[
-                  { value: "all", label: "All categories" },
-                  ...Array.from(new Set(data.map((r) => r.category)))
-                    .sort()
-                    .map((label) => ({ label, value: "cat:" + label })),
-                ]}
-              />
-              <Picker
-                name="Period"
-                icon={CalendarDays}
-                value={String(days)}
-                onChange={(v) => period(Number(v))}
-                options={[7, 30, 90, 0].map((n) => {
-                  const start = n
-                    ? new Date(Date.parse(end) - (n - 1) * 86400000)
-                        .toISOString()
-                        .slice(0, 10)
-                    : data[0]?.day;
-                  const format = (d: string) => pretty(d) + " " + d.slice(0, 4);
-                  return {
-                    value: String(n),
-                    label: n ? "Last " + n + " days" : "All dates",
-                    description:
-                      data.length && start
-                        ? format(start) + " – " + format(end)
-                        : undefined,
-                  };
-                })}
-              />
-              <button
-                disabled={viewer || busy}
-                onClick={() => {
-                  error("");
-                  dialog.current?.showModal();
-                }}
-              >
-                <Upload />
-                Import sales
-              </button>
-            </div>
-          </section>
-          {space && (
-            <div className="snapshots">
-              <span>{file || space.name}</span>
-              <Snapshots
-                key={batch}
-                id={space.id}
-                active={batch}
-                onSelect={(id) => load(undefined, id)}
-              />
-            </div>
-          )}
-          {!space && file && (
-            <button onClick={() => load()}>Restore demo</button>
-          )}
-          {err && !dialog.current?.open && <p role="alert">{err}</p>}
-          {busy ? (
-            <p role="status">Loading sales…</p>
-          ) : space && !data.length && !err ? (
-            <article className="empty">
-              <h2>Welcome to {space.name}</h2>
-              <p>
-                {viewer
-                  ? "An editor or owner can import sales here."
-                  : "Select Import sales to add your first sales report."}
-              </p>
-            </article>
-          ) : !rows.length ? (
-            <article className="empty">
-              <h2>
-                {err ? "Sales unavailable" : "No sales for these filters"}
-              </h2>
-              <button
-                onClick={() => {
-                  if (!data.length) load();
-                  else {
-                    choose("");
-                    period(0);
-                  }
-                }}
-              >
-                {data.length ? "Reset filters" : "Retry"}
-              </button>
-            </article>
+          {view === 4 ? (
+            <Knowledge account={account} />
           ) : (
             <>
-              <div className="stats">
-                {[IndianRupee, ChartNoAxesCombined, Percent, Package].map(
-                  (Icon, i) => (
-                    <article key={i}>
-                      <div className="key">
-                        <Icon color={colors[i]} />
-                        {
-                          [
-                            "Revenue",
-                            "Gross profit",
-                            "Gross margin",
-                            "Units sold",
-                          ][i]
-                        }
-                      </div>
-                      <b>
-                        {
-                          [
-                            money(t.revenue),
-                            money(t.profit),
-                            t.margin,
-                            t.units.toLocaleString("en-IN"),
-                          ][i]
-                        }
-                      </b>
-                      <div className="delta">
-                        {change(i)}
-                        <Spark
-                          color={colors[i]}
-                          values={daily.map(
-                            (d) =>
-                              [
-                                d.revenue,
-                                d.profit,
-                                parseFloat(d.margin) || 0,
-                                d.units,
-                              ][i],
-                          )}
-                        />
-                      </div>
-                    </article>
-                  ),
-                )}
-              </div>
-              {view < 2 && (
-                <div className={view ? "charts full" : "charts"}>
-                  <article>
-                    <section>
-                      <h2>Sales trend</h2>
-                      <div className="key">
-                        <em />
-                        Revenue
-                        <em style={{ background: colors[1] }} />
-                        Gross profit
-                      </div>
-                    </section>
-                    <Trend rows={rows} light={light} />
-                  </article>
-                  {!view && (
-                    <article>
-                      <h2>Revenue by category</h2>
-                      <div
-                        className="ring"
-                        style={{
-                          background: t.revenue
-                            ? "conic-gradient(" + ring + ")"
-                            : "var(--line)",
-                        }}
-                      >
-                        <div>
-                          {cats.length}
-                          <span>
-                            {cats.length === 1 ? "Category" : "Categories"}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="legend">
-                        {mix.map((x, i) => (
-                          <div className="key" key={i}>
-                            <em style={{ background: colors[i % 5] }} />
-                            {x.name}
-                            <span>
-                              {t.revenue
-                                ? ((x.revenue / t.revenue) * 100).toFixed(1) +
-                                  "%"
-                                : "—"}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </article>
-                  )}
+              <section>
+                <div>
+                  <h1>{view ? sections[view] : "Sales overview"}</h1>
+                  <p>
+                    {rows.length
+                      ? pretty(rows[0].day) +
+                        " " +
+                        rows[0].day.slice(0, 4) +
+                        " – " +
+                        pretty(rows.at(-1)!.day) +
+                        " " +
+                        rows.at(-1)!.day.slice(0, 4)
+                      : "No records"}
+                  </p>
+                </div>
+                <div className="tools">
+                  <Picker
+                    name="Category"
+                    icon={Filter}
+                    value={cat ? "cat:" + cat : "all"}
+                    onChange={(v) => choose(v === "all" ? "" : v.slice(4))}
+                    options={[
+                      { value: "all", label: "All categories" },
+                      ...Array.from(new Set(data.map((r) => r.category)))
+                        .sort()
+                        .map((label) => ({ label, value: "cat:" + label })),
+                    ]}
+                  />
+                  <Picker
+                    name="Period"
+                    icon={CalendarDays}
+                    value={String(days)}
+                    onChange={(v) => period(Number(v))}
+                    options={[7, 30, 90, 0].map((n) => {
+                      const start = n
+                        ? new Date(Date.parse(end) - (n - 1) * 86400000)
+                            .toISOString()
+                            .slice(0, 10)
+                        : data[0]?.day;
+                      const format = (d: string) =>
+                        pretty(d) + " " + d.slice(0, 4);
+                      return {
+                        value: String(n),
+                        label: n ? "Last " + n + " days" : "All dates",
+                        description:
+                          data.length && start
+                            ? format(start) + " – " + format(end)
+                            : undefined,
+                      };
+                    })}
+                  />
+                  <button
+                    disabled={viewer || busy}
+                    onClick={() => {
+                      error("");
+                      dialog.current?.showModal();
+                    }}
+                  >
+                    <Upload />
+                    Import sales
+                  </button>
+                </div>
+              </section>
+              {space && (
+                <div className="snapshots">
+                  <span>{file || space.name}</span>
+                  <Snapshots
+                    key={batch}
+                    id={space.id}
+                    active={batch}
+                    onSelect={(id) => load(undefined, id)}
+                  />
                 </div>
               )}
-              <article id="products">
-                <h2>
-                  <Layers />
-                  {
-                    [
-                      "Product performance",
-                      "Daily breakdown",
-                      "Product performance",
-                      "Category performance",
-                    ][view]
-                  }
-                </h2>
-                <Picker
-                  name="Sort by"
-                  className="sort"
-                  icon={ArrowUpDown}
-                  value={sort.column + ":" + sort.dir}
-                  onChange={(v) => {
-                    const [column, dir] = v.split(":").map(Number);
-                    order({ column, dir });
-                  }}
-                  options={columns.flatMap((c, i) =>
-                    [-1, 1].map((d) => ({
-                      value: i + ":" + d,
-                      label: c + (d === 1 ? " ↑" : " ↓"),
-                      description:
-                        i === 0
-                          ? view === 1
-                            ? d === 1
-                              ? "Oldest first"
-                              : "Newest first"
-                            : d === 1
-                              ? "A to Z"
-                              : "Z to A"
-                          : d === 1
-                            ? "Low to high"
-                            : "High to low",
-                    })),
-                  )}
-                />
-                <div
-                  className="scroll"
-                  tabIndex={0}
-                  aria-label="Sales breakdown"
-                  role="region"
-                >
-                  <table>
-                    <thead>
-                      <tr>
-                        {columns.map((c, i) => (
-                          <th
-                            key={i}
-                            scope="col"
-                            aria-sort={
-                              sort.column === i
-                                ? sort.dir === 1
-                                  ? "ascending"
-                                  : "descending"
-                                : undefined
+              {!space && file && (
+                <button onClick={() => load()}>Restore demo</button>
+              )}
+              {err && !dialog.current?.open && <p role="alert">{err}</p>}
+              {busy ? (
+                <p role="status">Loading sales…</p>
+              ) : space && !data.length && !err ? (
+                <article className="empty">
+                  <h2>Welcome to {space.name}</h2>
+                  <p>
+                    {viewer
+                      ? "An editor or owner can import sales here."
+                      : "Select Import sales to add your first sales report."}
+                  </p>
+                </article>
+              ) : !rows.length ? (
+                <article className="empty">
+                  <h2>
+                    {err ? "Sales unavailable" : "No sales for these filters"}
+                  </h2>
+                  <button
+                    onClick={() => {
+                      if (!data.length) load();
+                      else {
+                        choose("");
+                        period(0);
+                      }
+                    }}
+                  >
+                    {data.length ? "Reset filters" : "Retry"}
+                  </button>
+                </article>
+              ) : (
+                <>
+                  <div className="stats">
+                    {[IndianRupee, ChartNoAxesCombined, Percent, Package].map(
+                      (Icon, i) => (
+                        <article key={i}>
+                          <div className="key">
+                            <Icon color={colors[i]} />
+                            {
+                              [
+                                "Revenue",
+                                "Gross profit",
+                                "Gross margin",
+                                "Units sold",
+                              ][i]
                             }
-                          >
-                            <button
-                              onClick={() =>
-                                order({
-                                  column: i,
-                                  dir:
-                                    sort.column === i
-                                      ? -sort.dir
-                                      : i === 0
-                                        ? 1
-                                        : -1,
-                                })
-                              }
-                            >
-                              {c}
-                              {sort.column !== i ? (
-                                <ArrowUpDown />
-                              ) : sort.dir === 1 ? (
-                                <ArrowUp />
-                              ) : (
-                                <ArrowDown />
+                          </div>
+                          <b>
+                            {
+                              [
+                                money(t.revenue),
+                                money(t.profit),
+                                t.margin,
+                                t.units.toLocaleString("en-IN"),
+                              ][i]
+                            }
+                          </b>
+                          <div className="delta">
+                            {change(i)}
+                            <Spark
+                              color={colors[i]}
+                              values={daily.map(
+                                (d) =>
+                                  [
+                                    d.revenue,
+                                    d.profit,
+                                    parseFloat(d.margin) || 0,
+                                    d.units,
+                                  ][i],
                               )}
-                            </button>
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {group(rows, by)
-                        .sort(compareRow)
-                        .map((x) => (
-                          <tr key={x.name}>
-                            <td>
-                              <div className="product">
-                                {by === "product" &&
-                                  (() => {
-                                    const Icon = Object.hasOwn(
-                                      itemIcons,
-                                      x.name,
-                                    )
-                                      ? itemIcons[x.name]
-                                      : Package;
-                                    return <Icon />;
-                                  })()}
+                            />
+                          </div>
+                        </article>
+                      ),
+                    )}
+                  </div>
+                  {view < 2 && (
+                    <div className={view ? "charts full" : "charts"}>
+                      <article>
+                        <section>
+                          <h2>Sales trend</h2>
+                          <div className="key">
+                            <em />
+                            Revenue
+                            <em style={{ background: colors[1] }} />
+                            Gross profit
+                          </div>
+                        </section>
+                        <Trend rows={rows} light={light} />
+                      </article>
+                      {!view && (
+                        <article>
+                          <h2>Revenue by category</h2>
+                          <div
+                            className="ring"
+                            style={{
+                              background: t.revenue
+                                ? "conic-gradient(" + ring + ")"
+                                : "var(--line)",
+                            }}
+                          >
+                            <div>
+                              {cats.length}
+                              <span>
+                                {cats.length === 1 ? "Category" : "Categories"}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="legend">
+                            {mix.map((x, i) => (
+                              <div className="key" key={i}>
+                                <em style={{ background: colors[i % 5] }} />
                                 {x.name}
+                                <span>
+                                  {t.revenue
+                                    ? ((x.revenue / t.revenue) * 100).toFixed(
+                                        1,
+                                      ) + "%"
+                                    : "—"}
+                                </span>
                               </div>
-                            </td>
-                            <td data-label="Units">
-                              {x.units.toLocaleString("en-IN")}
-                            </td>
-                            <td data-label="Revenue">{money(x.revenue)}</td>
-                            <td data-label="Cost of goods">
-                              {money(x.revenue - x.profit)}
-                            </td>
-                            <td data-label="Gross profit">{money(x.profit)}</td>
-                            <td data-label="Margin">{x.margin}</td>
+                            ))}
+                          </div>
+                        </article>
+                      )}
+                    </div>
+                  )}
+                  <article id="products">
+                    <h2>
+                      <Layers />
+                      {
+                        [
+                          "Product performance",
+                          "Daily breakdown",
+                          "Product performance",
+                          "Category performance",
+                        ][view]
+                      }
+                    </h2>
+                    <Picker
+                      name="Sort by"
+                      className="sort"
+                      icon={ArrowUpDown}
+                      value={sort.column + ":" + sort.dir}
+                      onChange={(v) => {
+                        const [column, dir] = v.split(":").map(Number);
+                        order({ column, dir });
+                      }}
+                      options={columns.flatMap((c, i) =>
+                        [-1, 1].map((d) => ({
+                          value: i + ":" + d,
+                          label: c + (d === 1 ? " ↑" : " ↓"),
+                          description:
+                            i === 0
+                              ? view === 1
+                                ? d === 1
+                                  ? "Oldest first"
+                                  : "Newest first"
+                                : d === 1
+                                  ? "A to Z"
+                                  : "Z to A"
+                              : d === 1
+                                ? "Low to high"
+                                : "High to low",
+                        })),
+                      )}
+                    />
+                    <div
+                      className="scroll"
+                      tabIndex={0}
+                      aria-label="Sales breakdown"
+                      role="region"
+                    >
+                      <table>
+                        <thead>
+                          <tr>
+                            {columns.map((c, i) => (
+                              <th
+                                key={i}
+                                scope="col"
+                                aria-sort={
+                                  sort.column === i
+                                    ? sort.dir === 1
+                                      ? "ascending"
+                                      : "descending"
+                                    : undefined
+                                }
+                              >
+                                <button
+                                  onClick={() =>
+                                    order({
+                                      column: i,
+                                      dir:
+                                        sort.column === i
+                                          ? -sort.dir
+                                          : i === 0
+                                            ? 1
+                                            : -1,
+                                    })
+                                  }
+                                >
+                                  {c}
+                                  {sort.column !== i ? (
+                                    <ArrowUpDown />
+                                  ) : sort.dir === 1 ? (
+                                    <ArrowUp />
+                                  ) : (
+                                    <ArrowDown />
+                                  )}
+                                </button>
+                              </th>
+                            ))}
                           </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                </div>
-              </article>
+                        </thead>
+                        <tbody>
+                          {group(rows, by)
+                            .sort(compareRow)
+                            .map((x) => (
+                              <tr key={x.name}>
+                                <td>
+                                  <div className="product">
+                                    {by === "product" &&
+                                      (() => {
+                                        const Icon = Object.hasOwn(
+                                          itemIcons,
+                                          x.name,
+                                        )
+                                          ? itemIcons[x.name]
+                                          : Package;
+                                        return <Icon />;
+                                      })()}
+                                    {x.name}
+                                  </div>
+                                </td>
+                                <td data-label="Units">
+                                  {x.units.toLocaleString("en-IN")}
+                                </td>
+                                <td data-label="Revenue">{money(x.revenue)}</td>
+                                <td data-label="Cost of goods">
+                                  {money(x.revenue - x.profit)}
+                                </td>
+                                <td data-label="Gross profit">
+                                  {money(x.profit)}
+                                </td>
+                                <td data-label="Margin">{x.margin}</td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </article>
+                </>
+              )}
             </>
           )}
           <dialog

@@ -9,4 +9,4 @@ Verified the production build, three Python tests and Chromium checks for catego
 - Why avoid averaging product margins? Products have different sales volumes. Divide total gross profit by total revenue.
 
 ## Next
-Email accounts, workspace roles and saved sales reports are implemented. Next verify real email confirmation and test with two live accounts. Then implement document retrieval, the analytics copilot and scenario comparisons. No live deployment yet.
+Email accounts, workspace roles and saved sales reports are implemented. Next verify real email confirmation and test with two live accounts. Module 2 includes workspace retrieval with MiniLM and pgvector, source excerpts and optional Ollama generation. Next test with live accounts, then build the analytics copilot and scenario comparisons. No live deployment yet.
