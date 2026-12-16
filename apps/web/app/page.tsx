@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import {
+  Sun,
+  Moon,
   Upload,
   Layers,
   IndianRupee,
@@ -63,8 +65,10 @@ function group(rows: Row[], key: "category" | "day" | "product") {
   }
   return Array.from(groups, ([name, items]) => ({ name, ...total(items) }));
 }
-const colors = ["#9982ff", "#3dd8bb", "#68aaff", "#ffaf76", "#ff85b4"];
-function Trend({ rows }: { rows: Row[] }) {
+const lightColors = ["#7354e3", "#008c79", "#347acb", "#cb6814", "#c94386"];
+const darkColors = ["#9982ff", "#3dd8bb", "#68aaff", "#ffaf76", "#ff85b4"];
+function Trend({ rows, light }: { rows: Row[]; light: boolean }) {
+  const colors = light ? lightColors : darkColors;
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let gone = false,
@@ -84,19 +88,24 @@ function Trend({ rows }: { rows: Row[] }) {
           type: "category",
           boundaryGap: false,
           data: days.map((x) => x.name),
-          axisLabel: { color: "#9b9bb3", formatter: (d: string) => pretty(d) },
+          axisLabel: {
+            color: light ? "#59647b" : "#9b9bb3",
+            formatter: (d: string) => pretty(d),
+          },
           axisLine: { show: false },
           axisTick: { show: false },
         },
         yAxis: {
           type: "value",
           axisLabel: {
-            color: "#9b9bb3",
+            color: light ? "#59647b" : "#9b9bb3",
             formatter: (v: number) =>
               "₹" +
               Intl.NumberFormat("en", { notation: "compact" }).format(v / 100),
           },
-          splitLine: { lineStyle: { color: "#292938", type: "dashed" } },
+          splitLine: {
+            lineStyle: { color: light ? "#dde2ed" : "#292938", type: "dashed" },
+          },
         },
         series: ["Revenue", "Gross profit"].map((name, i) => ({
           name,
@@ -125,7 +134,7 @@ function Trend({ rows }: { rows: Row[] }) {
       gone = true;
       dispose();
     };
-  }, [rows]);
+  }, [rows, light, colors]);
   return <div ref={ref} style={{ height: 260 }} />;
 }
 
@@ -167,6 +176,20 @@ function Spark({ values, color }: { values: number[]; color: string }) {
   );
 }
 export default function Page() {
+  const [light, setLight] = useState(false);
+  const colors = light ? lightColors : darkColors;
+  useEffect(() => {
+    setLight(document.documentElement.dataset.theme === "light");
+  }, []);
+  function toggleTheme() {
+    const theme = light ? "dark" : "light";
+    document.documentElement.dataset.theme = theme;
+    setLight(!light);
+    try {
+      localStorage.setItem("vyntora-theme", theme);
+    } catch {}
+  }
+
   const [data, set] = useState<Row[]>([]),
     [days, period] = useState(30),
     [cat, choose] = useState(""),
@@ -379,6 +402,15 @@ export default function Page() {
           <ChevronRight />
           {sections[view]}
           <small>{file ? "CSV session" : "Demo data"}</small>
+          <button
+            className="theme"
+            title={light ? "Switch to dark mode" : "Switch to light mode"}
+            aria-label="Light mode"
+            aria-pressed={light}
+            onClick={toggleTheme}
+          >
+            {light ? <Moon /> : <Sun />}
+          </button>
         </header>
         <main>
           <section>
@@ -500,7 +532,7 @@ export default function Page() {
                         Gross profit
                       </div>
                     </section>
-                    <Trend rows={rows} />
+                    <Trend rows={rows} light={light} />
                   </article>
                   {!view && (
                     <article>
