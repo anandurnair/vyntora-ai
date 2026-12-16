@@ -3,12 +3,12 @@ import "./style.css";
 export const metadata = { title: "Vyntora | Sales overview" };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-theme="light" suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{if(localStorage.getItem('vyntora-theme')==='light')document.documentElement.dataset.theme='light'}catch{}",
+              "try{if(localStorage.getItem('vyntora-theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}",
           }}
         />
       </head>

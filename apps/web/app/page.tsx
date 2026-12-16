@@ -2,6 +2,10 @@
 import { useEffect, useState, useRef } from "react";
 import {
   Sun,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  FileSpreadsheet,
   Moon,
   Upload,
   Layers,
@@ -65,7 +69,7 @@ function group(rows: Row[], key: "category" | "day" | "product") {
   }
   return Array.from(groups, ([name, items]) => ({ name, ...total(items) }));
 }
-const lightColors = ["#7354e3", "#008c79", "#347acb", "#cb6814", "#c94386"];
+const lightColors = ["#385fe8", "#009785", "#9262dc", "#e79931", "#be4376"];
 const darkColors = ["#9982ff", "#3dd8bb", "#68aaff", "#ffaf76", "#ff85b4"];
 function Trend({ rows, light }: { rows: Row[]; light: boolean }) {
   const colors = light ? lightColors : darkColors;
@@ -78,6 +82,8 @@ function Trend({ rows, light }: { rows: Row[]; light: boolean }) {
       const chart = ec.init(ref.current);
       const days = group(rows, "day");
       chart.setOption({
+        animation: !matchMedia("(prefers-reduced-motion: reduce)").matches,
+        textStyle: { fontFamily: "Inter Variable, sans-serif" },
         grid: { left: 55, right: 18, top: 20, bottom: 32 },
         tooltip: {
           renderMode: "richText",
@@ -111,12 +117,12 @@ function Trend({ rows, light }: { rows: Row[]; light: boolean }) {
           name,
           type: "line",
           showSymbol: days.length < 3,
-          smooth: 0.33,
+          smooth: 0.26,
           color: colors[i],
           lineStyle: { width: 2.6 },
           areaStyle: {
             color: new ec.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: colors[i] + "70" },
+              { offset: 0, color: colors[i] + (light ? "40" : "70") },
               { offset: 1, color: colors[i] + "00" },
             ]),
           },
@@ -176,7 +182,7 @@ function Spark({ values, color }: { values: number[]; color: string }) {
   );
 }
 export default function Page() {
-  const [light, setLight] = useState(false);
+  const [light, setLight] = useState(true);
   const colors = light ? lightColors : darkColors;
   useEffect(() => {
     setLight(document.documentElement.dataset.theme === "light");
@@ -196,26 +202,39 @@ export default function Page() {
     [err, error] = useState(""),
     [file, label] = useState(""),
     [busy, wait] = useState(true);
+  const [selected, pick] = useState<File>();
+  const [sort, order] = useState({ column: 2, dir: -1 });
+  const request = useRef<AbortController | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   async function load(f?: File) {
+    request.current?.abort();
+    const task = new AbortController();
+    request.current = task;
     wait(true);
     error("");
     try {
       if (f && f.size > 1000000) throw Error("Choose a file under 1 MB.");
-      const res = await fetch(
-        f ? "/api/import" : "/api/demo",
-        f ? { method: "POST", body: f } : undefined,
-      );
-      if (!res.ok) throw Error((await res.json()).detail);
-      set(await res.json());
+      const res = await fetch(f ? "/api/import" : "/api/demo", {
+        signal: task.signal,
+        ...(f ? { method: "POST", body: f } : {}),
+      });
+      if (!res.ok)
+        throw Error(
+          (await res.json().catch(() => null))?.detail ||
+            "Unable to load sales. Please try again.",
+        );
+      const result = await res.json();
+      if (task.signal.aborted) return;
+      set(result);
       label(f?.name || "");
       choose("");
       period(f ? 0 : 30);
       dialog.current?.close();
     } catch (e) {
-      error(e instanceof Error ? e.message : "Failed to load data");
+      if (!task.signal.aborted)
+        error(e instanceof Error ? e.message : "Failed to load data");
     } finally {
-      wait(false);
+      if (request.current === task) wait(false);
     }
   }
   useEffect(() => {
@@ -230,7 +249,17 @@ export default function Page() {
   const t = total(rows),
     cats = group(rows, "category").sort((a, b) => b.revenue - a.revenue);
   let offset = 0;
-  const ring = cats
+  const mix =
+    cats.length > 5
+      ? [
+          ...cats.slice(0, 4),
+          {
+            name: "All remaining",
+            revenue: cats.slice(4).reduce((a, x) => a + x.revenue, 0),
+          },
+        ]
+      : cats;
+  const ring = mix
     .map((x, i) => {
       const start = offset;
       offset += (100 * x.revenue) / t.revenue;
@@ -244,6 +273,30 @@ export default function Page() {
     help = useRef<HTMLDialogElement>(null);
   const by = ["product", "day", "product", "category"][view] as
     "product" | "day" | "category";
+  const columns = [
+    ["Product", "Date", "Product", "Category"][view],
+    "Units",
+    "Revenue",
+    "Cost of goods",
+    "Gross profit",
+    "Margin",
+  ];
+  type Summary = ReturnType<typeof group>[number];
+  function compareRow(a: Summary, b: Summary) {
+    if (sort.column === 0) return sort.dir * a.name.localeCompare(b.name);
+    if (sort.column === 5 && (!a.revenue || !b.revenue))
+      return Number(!a.revenue) - Number(!b.revenue);
+    const value = (x: Summary) =>
+      [
+        0,
+        x.units,
+        x.revenue,
+        x.revenue - x.profit,
+        x.profit,
+        x.profit / x.revenue,
+      ][sort.column];
+    return sort.dir * (value(a) - value(b));
+  }
   const daily = group(rows, "day");
   const prior = total(
     data.filter((r) => {
@@ -267,7 +320,10 @@ export default function Page() {
     return (
       <>
         <mark className={d < 0 ? "loss" : ""}>
-          {d < 0 ? <ArrowDownRight /> : <ArrowUpRight />}
+          <span className="sr">
+            {d < 0 ? "Down" : d > 0 ? "Up" : "Unchanged"}
+          </span>
+          {d < 0 ? <ArrowDownRight /> : d > 0 ? <ArrowUpRight /> : null}
           {Math.abs(d).toFixed(1)}
           {i === 2 ? " pp" : "%"}
         </mark>
@@ -321,8 +377,10 @@ export default function Page() {
         <button
           key={i}
           title={sections[i]}
+          aria-label={sections[i]}
           aria-current={view === i ? "page" : undefined}
           onClick={() => {
+            order({ column: i === 1 ? 0 : 2, dir: -1 });
             go(i);
             drawer.current?.close();
             window.scrollTo(0, 0);
@@ -471,9 +529,24 @@ export default function Page() {
           {file && <button onClick={() => load()}>Restore demo</button>}
           {err && !dialog.current?.open && <p role="alert">{err}</p>}
           {busy ? (
-            <p>Loading sales…</p>
+            <p role="status">Loading sales…</p>
           ) : !rows.length ? (
-            <p>No sales found. Try all dates or a different category.</p>
+            <article className="empty">
+              <h2>
+                {err ? "Sales unavailable" : "No sales for these filters"}
+              </h2>
+              <button
+                onClick={() => {
+                  if (!data.length) load();
+                  else {
+                    choose("");
+                    period(0);
+                  }
+                }}
+              >
+                {data.length ? "Reset filters" : "Retry"}
+              </button>
+            </article>
           ) : (
             <>
               <div className="stats">
@@ -542,17 +615,19 @@ export default function Page() {
                         style={{
                           background: t.revenue
                             ? "conic-gradient(" + ring + ")"
-                            : "#333",
+                            : "var(--line)",
                         }}
                       >
                         <div>
                           {cats.length}
-                          <span>Categories</span>
+                          <span>
+                            {cats.length === 1 ? "Category" : "Categories"}
+                          </span>
                         </div>
                       </div>
                       <div className="legend">
-                        {cats.map((x, i) => (
-                          <div className="key" key={x.name}>
+                        {mix.map((x, i) => (
+                          <div className="key" key={i}>
                             <em style={{ background: colors[i % 5] }} />
                             {x.name}
                             <span>
@@ -580,27 +655,73 @@ export default function Page() {
                     ][view]
                   }
                 </h2>
-                <div className="scroll">
+                <select
+                  aria-label="Sort by"
+                  className="sort"
+                  value={sort.column + ":" + sort.dir}
+                  onChange={(e) => {
+                    const [column, dir] = e.target.value.split(":").map(Number);
+                    order({ column, dir });
+                  }}
+                >
+                  {columns.flatMap((c, i) =>
+                    [-1, 1].map((d) => (
+                      <option key={i + ":" + d} value={i + ":" + d}>
+                        {c} {d === 1 ? "↑" : "↓"}
+                      </option>
+                    )),
+                  )}
+                </select>
+                <div
+                  className="scroll"
+                  tabIndex={0}
+                  aria-label="Sales breakdown"
+                  role="region"
+                >
                   <table>
                     <thead>
                       <tr>
-                        <th>
-                          {["Product", "Date", "Product", "Category"][view]}
-                        </th>
-                        <th>Units</th>
-                        <th>Revenue {view !== 1 ? "↓" : ""}</th>
-                        <th>Cost of goods</th>
-                        <th>Gross profit</th>
-                        <th>Margin</th>
+                        {columns.map((c, i) => (
+                          <th
+                            key={i}
+                            scope="col"
+                            aria-sort={
+                              sort.column === i
+                                ? sort.dir === 1
+                                  ? "ascending"
+                                  : "descending"
+                                : undefined
+                            }
+                          >
+                            <button
+                              onClick={() =>
+                                order({
+                                  column: i,
+                                  dir:
+                                    sort.column === i
+                                      ? -sort.dir
+                                      : i === 0
+                                        ? 1
+                                        : -1,
+                                })
+                              }
+                            >
+                              {c}
+                              {sort.column !== i ? (
+                                <ArrowUpDown />
+                              ) : sort.dir === 1 ? (
+                                <ArrowUp />
+                              ) : (
+                                <ArrowDown />
+                              )}
+                            </button>
+                          </th>
+                        ))}
                       </tr>
                     </thead>
                     <tbody>
                       {group(rows, by)
-                        .sort((a, b) =>
-                          view === 1
-                            ? b.name.localeCompare(a.name)
-                            : b.revenue - a.revenue,
-                        )
+                        .sort(compareRow)
                         .map((x) => (
                           <tr key={x.name}>
                             <td>
@@ -618,11 +739,15 @@ export default function Page() {
                                 {x.name}
                               </div>
                             </td>
-                            <td>{x.units}</td>
-                            <td>{money(x.revenue)}</td>
-                            <td>{money(x.revenue - x.profit)}</td>
-                            <td>{money(x.profit)}</td>
-                            <td>{x.margin}</td>
+                            <td data-label="Units">
+                              {x.units.toLocaleString("en-IN")}
+                            </td>
+                            <td data-label="Revenue">{money(x.revenue)}</td>
+                            <td data-label="Cost of goods">
+                              {money(x.revenue - x.profit)}
+                            </td>
+                            <td data-label="Gross profit">{money(x.profit)}</td>
+                            <td data-label="Margin">{x.margin}</td>
                           </tr>
                         ))}
                     </tbody>
@@ -631,51 +756,118 @@ export default function Page() {
               </article>
             </>
           )}
-          <dialog ref={dialog}>
-            <h2>Import sales</h2>
-            <p>
-              Use a sample UTF-8 CSV up to 1 MB. Prices and costs are per unit
-              in INR. The API validates your file without saving it. Refresh to
-              reset.
-            </p>
-            <a
-              download="sample.csv"
-              href="data:text/csv,date,product,category,units,price,cost%0A2026-06-01,Arc,Audio,3,100,60"
-            >
-              Download template
-            </a>
-            <input
-              type="file"
-              accept=".csv"
-              disabled={busy}
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) load(f);
-                e.target.value = "";
-              }}
-            />
-            {err && <p role="alert">{err}</p>}
-            <button
-              onClick={() => {
-                error("");
-                dialog.current?.close();
+          <dialog
+            ref={dialog}
+            aria-labelledby="import-title"
+            onClose={() => {
+              request.current?.abort();
+              pick(undefined);
+              error("");
+              dialog.current?.querySelector("form")?.reset();
+            }}
+          >
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (selected && !busy) load(selected);
               }}
             >
-              Close
-            </button>
+              <section>
+                <h2 id="import-title">Import sales</h2>
+                <button
+                  type="button"
+                  className="close"
+                  aria-label="Close import"
+                  onClick={() => dialog.current?.close()}
+                >
+                  <X />
+                </button>
+              </section>
+              <p>
+                Use sample data only. Importing replaces this view until you
+                refresh. The server validates your file without saving it.
+              </p>
+              <label className="upload">
+                <FileSpreadsheet />
+                <strong>{selected?.name || "Choose a CSV file"}</strong>
+                <span>
+                  {selected
+                    ? "Click to change file"
+                    : "UTF-8 · Up to 1 MB · 10,000 rows"}
+                </span>
+                <input
+                  aria-label="Sales CSV"
+                  type="file"
+                  accept=".csv"
+                  disabled={busy}
+                  onChange={(e) => {
+                    pick(e.target.files?.[0]);
+                    error("");
+                  }}
+                />
+              </label>
+              <a
+                download="sample.csv"
+                href="data:text/csv,date,product,category,units,price,cost%0A2026-06-01,Arc,Audio,3,100,60"
+              >
+                <Download />
+                Download template
+              </a>
+              {err && <p role="alert">{err}</p>}
+              <footer>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => dialog.current?.close()}
+                >
+                  Cancel
+                </button>
+                <button disabled={busy || !selected}>
+                  {busy ? "Importing…" : "Import sales"}
+                </button>
+              </footer>
+            </form>
           </dialog>
-          <dialog ref={help}>
-            <h2>Metrics guide</h2>
-            <p>
-              Revenue is units sold × unit price. Gross profit subtracts the
-              cost of goods sold. Gross margin divides gross profit by revenue.
-            </p>
-            <p>
-              Windows end at the latest sale in the file. Changes compare the
-              preceding equal period. Margin changes use percentage points (pp).
-              Sparklines show up to 30 recorded days.
-            </p>
-            <button onClick={() => help.current?.close()}>Close</button>
+          <dialog ref={help} aria-labelledby="guide-title">
+            <section>
+              <h2 id="guide-title">Metrics guide</h2>
+              <button
+                aria-label="Close guide"
+                className="close"
+                onClick={() => help.current?.close()}
+              >
+                <X />
+              </button>
+            </section>
+            <dl>
+              {[
+                ["Revenue", "Units sold × unit price, summed across sales."],
+                [
+                  "Gross profit",
+                  "Revenue minus the cost of goods sold, before operating expenses.",
+                ],
+                [
+                  "Gross margin",
+                  "Gross profit divided by revenue. A dash means revenue is zero.",
+                ],
+                [
+                  "Period changes",
+                  "The selected period ends on the latest sales date in the file. Changes compare the previous period of equal length. Margin changes are in percentage points (pp).",
+                ],
+                [
+                  "Mini charts",
+                  "Each line shows up to 30 recorded days on its own scale.",
+                ],
+              ].map(([k, v]) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <footer>
+              <button onClick={() => help.current?.close()}>Done</button>
+            </footer>
           </dialog>
         </main>
       </div>
