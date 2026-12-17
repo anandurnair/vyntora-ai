@@ -1,5 +1,5 @@
 "use client";
-import {Paged} from "./Pagination"
+import { Paged } from "./Pagination";
 import { createClient, type User } from "@supabase/supabase-js";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -25,6 +25,8 @@ export type Account = {
   space: Space;
   profile: string;
   open: () => void;
+  leave: () => void;
+  panel: React.ReactNode;
 };
 export function Accounts({
   children,
@@ -81,6 +83,7 @@ export function Accounts({
   }, [ready, user, mode, active]);
   const space = spaces.find((s) => s.id === active) || null;
   function open() {
+    window.scrollTo(0, 0);
     route("settings");
   }
   function switchTo(id: string) {
@@ -471,128 +474,120 @@ export function Accounts({
       </div>
     );
   const settings = ["settings", "team", "create"].includes(mode);
-  return (
-    <>
-      <div hidden={settings}>{children({ space, profile, open })}</div>
-      {settings && (
-        <div className="account settings">
-          <header>
-            <button className="secondary" onClick={() => route("home")}>
-              ← Dashboard
-            </button>
-            <h1>My profile</h1>
-            <button className="secondary" onClick={logout}>
-              <LogOut /> Sign out
-            </button>
-          </header>
-          <main>
-            <article>
-              <div className="portrait">
-                {profile.slice(0, 1).toUpperCase()}
-              </div>
-              <h2>{profile}</h2>
-              <p>{user.email}</p>
-              <hr />
-              <strong>{space.name}</strong>
-              <p>{space.role}</p>
-            </article>
-            <article>
-              {mode === "settings" ? (
-                <>
-                  <h2>Personal details</h2>
-                  <form onSubmit={submit}>
-                    <label>
-                      Display name
-                      <input
-                        name="profile"
-                        defaultValue={profile}
-                        required
-                        maxLength={80}
-                      />
-                    </label>
-                    <button disabled={busy}>Save profile</button>
-                  </form>
-                  {message}
-                  <hr />
-                  <h2>Workspaces</h2>
-                  <Paged compact items={spaces}>{page=>page.map((item) => (
-                    <button
-                      key={item.id}
-                      className="secondary switcher"
-                      aria-current={item.id === active}
-                      onClick={() => switchTo(item.id)}
-                    >
-                      <Store />
-                      {item.name}
-                      <small>{item.role}</small>
-                      {item.id === active ? "✓" : <ChevronRight />}
-                    </button>
-                  ))}</Paged>
-                  <footer>
-                    <button
-                      className="secondary"
-                      onClick={() => route("create")}
-                    >
-                      <Plus />
-                      New workspace
-                    </button>
-                    {space.role === "owner" && (
-                      <button
-                        className="secondary"
-                        onClick={() => route("team")}
-                      >
-                        <Settings2 />
-                        Manage access
-                      </button>
-                    )}
-                  </footer>
-                </>
-              ) : (
-                <>
-                  <h2>
-                    {mode === "create" ? "New workspace" : "Manage access"}
-                  </h2>
-                  <form onSubmit={submit}>
-                    {mode === "create" ? (
-                      business
-                    ) : (
-                      <>
-                        <p>Add or update a verified member of {space.name}.</p>
-                        <label>
-                          Member email
-                          <input type="email" name="email" required />
-                        </label>
-                        <label>
-                          Access
-                          <select name="role">
-                            <option value="viewer">Viewer</option>
-                            <option value="editor">Editor</option>
-                            <option value="remove">Remove access</option>
-                          </select>
-                        </label>
-                        <button disabled={busy}>Update access</button>
-                      </>
-                    )}
-                  </form>
-                  {message}
-                  <button
-                    className="secondary"
-                    onClick={() => route("settings")}
-                  >
-                    Back to profile
-                  </button>
-                </>
-              )}
-            </article>
-          </main>
+  const panel = settings ? (
+    <div className="account settings">
+      <article className="profileBanner">
+        <div className="portrait">
+          {profile
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((word) => word[0])
+            .join("")
+            .toUpperCase()}
         </div>
+        <div>
+          <h2>{profile}</h2>
+          <p>{user.email}</p>
+        </div>
+        <button className="secondary" onClick={logout}>
+          <LogOut /> Sign out
+        </button>
+      </article>
+      {mode === "settings" ? (
+        <>
+          <article>
+            <h2>Personal details</h2>
+            <form onSubmit={submit}>
+              <label>
+                Display name
+                <input
+                  name="profile"
+                  defaultValue={profile}
+                  required
+                  maxLength={80}
+                />
+              </label>
+              <button disabled={busy}>Save profile</button>
+            </form>
+            {message}
+          </article>
+          <article>
+            <h2>Workspaces</h2>
+            <Paged compact items={spaces}>
+              {(page) =>
+                page.map((item) => (
+                  <button
+                    key={item.id}
+                    className="secondary switcher"
+                    aria-current={item.id === active}
+                    onClick={() => switchTo(item.id)}
+                  >
+                    <Store />
+                    {item.name}
+                    <small>{item.role}</small>
+                    {item.id === active ? "✓" : <ChevronRight />}
+                  </button>
+                ))
+              }
+            </Paged>
+            <footer>
+              <button className="secondary" onClick={() => route("create")}>
+                <Plus />
+                New workspace
+              </button>
+              {space.role === "owner" && (
+                <button className="secondary" onClick={() => route("team")}>
+                  <Settings2 />
+                  Manage access
+                </button>
+              )}
+            </footer>
+          </article>
+        </>
+      ) : (
+        <article className="workspaceForm">
+          <h2>{mode === "create" ? "New workspace" : "Manage access"}</h2>
+          <form onSubmit={submit}>
+            {mode === "create" ? (
+              business
+            ) : (
+              <>
+                <p>Add or update a verified member of {space.name}.</p>
+                <label>
+                  Member email
+                  <input type="email" name="email" required />
+                </label>
+                <label>
+                  Access
+                  <select name="role">
+                    <option value="viewer">Viewer</option>
+                    <option value="editor">Editor</option>
+                    <option value="remove">Remove access</option>
+                  </select>
+                </label>
+                <button disabled={busy}>Update access</button>
+              </>
+            )}
+          </form>
+          {message}
+          <button className="secondary" onClick={() => route("settings")}>
+            Back to profile
+          </button>
+        </article>
       )}
-    </>
-  );
+    </div>
+  ) : null;
+  return children({ space, profile, open, panel, leave: () => route("home") });
 }
 export function AccountButton({ account }: { account: Account }) {
   return (
-    <button title="My profile" aria-label="My profile" onClick={account.open}>
+    <button
+      aria-current={account.panel ? "page" : undefined}
+      title="My profile"
+      aria-label="My profile"
+      onClick={account.open}
+    >
       <u>{account.profile.slice(0, 1).toUpperCase()}</u>
       <span>
         {account.profile}

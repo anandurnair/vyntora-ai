@@ -362,7 +362,7 @@ function Dashboard({ account }: { account: Account }) {
 
   const [view, go] = useState(0),
     [mini, collapse] = useState(false);
-  const title = ["Sales overview", "Sales trends", "Products", "Categories", "Knowledge", "Business copilot", "Business simulation","Data management"][view];
+  const title = account.panel?"My profile":["Sales overview", "Sales trends", "Products", "Categories", "Knowledge", "Business copilot", "Business simulation","Data management"][view];
   useEffect(() => { document.title = title + " · Vyntora" }, [title]);
   const drawer = useRef<HTMLDialogElement>(null),
     help = useRef<HTMLDialogElement>(null);
@@ -480,9 +480,10 @@ function Dashboard({ account }: { account: Account }) {
             key={i}
             title={sections[i]}
             aria-label={sections[i]}
-            aria-current={view === i ? "page" : undefined}
+            aria-current={!account.panel && view === i ? "page" : undefined}
             onClick={() => {
               order({ column: i === 1 ? 0 : 2, dir: -1 });
+              if(account.panel)account.leave();
               go(i);
               drawer.current?.close();
               window.scrollTo(0, 0);
@@ -494,8 +495,8 @@ function Dashboard({ account }: { account: Account }) {
         ),
       )}
       <h3>Workspace</h3>
-      <button title="Data management" aria-label="Data management" aria-current={view===7?"page":undefined}
-        onClick={()=>{go(7);drawer.current?.close();window.scrollTo(0,0)}}>
+      <button title="Data management" aria-label="Data management" aria-current={!account.panel&&view===7?"page":undefined}
+        onClick={()=>{if(account.panel)account.leave();go(7);drawer.current?.close();window.scrollTo(0,0)}}>
         <Database/><span>Data management</span>
       </button>
       <button
@@ -552,7 +553,7 @@ function Dashboard({ account }: { account: Account }) {
           </button>
         </header>
         <main>
-          {view===7 ? <DataPage workspace={space.id} active={batch} file={file} total={data.length} filtered={rows.length}
+          {account.panel ? account.panel : view===7 ? <DataPage workspace={space.id} active={batch} file={file} total={data.length} filtered={rows.length}
             filter={[cat,days?"Last "+days+" days":""].filter(Boolean).join(" · ")} viewer={viewer} busy={busy}
             error={dialog.current?.open?"":err} open={()=>{error("");pick(undefined);dialog.current?.showModal()}}
             load={id=>load(undefined,id)} download={exportData} overview={()=>{go(0);order({column:2,dir:-1});window.scrollTo(0,0)}}/>
