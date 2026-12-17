@@ -39,6 +39,18 @@ import { db } from "./Workspace";
 import { detect, localScenario, wantsScenario } from "./languages.mjs";
 import { plan, formatValue } from "./insights.mjs";
 import styles from "./Copilot.module.css";
+import Markdown from "react-markdown";
+
+// Render model text without raw HTML, tracking images or active links.
+function ChatReply({ children }) {
+  return (
+    <div className={styles.prose}>
+      <Markdown skipHtml disallowedElements={["img", "a"]} unwrapDisallowed>
+        {children}
+      </Markdown>
+    </div>
+  );
+}
 
 const prompts = [
   "Which products have the highest margin?",
@@ -543,6 +555,8 @@ export default function Copilot({
                       </button>
                     )}
                   </article>
+                ) : t.params.chat ? (
+                  <ChatReply>{t.report.summary}</ChatReply>
                 ) : (
                   <div className={styles.text}>{t.report.summary}</div>
                 )}
@@ -618,7 +632,7 @@ export default function Copilot({
               <Sparkles /> Vyntora
             </div>
             {partial ? (
-              <div className={styles.text}>{partial}</div>
+              <ChatReply>{partial}</ChatReply>
             ) : (
               <div
                 role="status"

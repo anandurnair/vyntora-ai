@@ -77,3 +77,27 @@
 @media(prefers-reduced-motion:reduce){.typing i{animation:none}}
 @media(max-width:640px){.answer{max-width:100%}.feed{padding-inline:3px}.tools button{font-size:12px;padding:0 8px;gap:4px}.top span{font-size:12px;max-width:38%}.top{gap:4px;padding:9px 0}.answer article{padding:10px}.forecast>div{font-size:12px}.dock{padding-bottom:8px}.mine>div{font-size:14px}.start .orb{width:48px;margin-bottom:10px}.ideas{margin-top:14px}}
 @media(max-width:600px){.wrap{height:calc(100dvh - 58px)}}
+
+.prose {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.prose :is(p, ol, ul, pre, blockquote) {
+  margin: 0 0 0.85em;
+  font: inherit;
+  color: inherit;
+}
+.prose :is(ol, ul) { padding-inline-start: 1.6em; }
+.prose li { padding-inline-start: 0.25em; }
+.prose li + li { margin-top: 0.6em; }
+.prose li::marker { font-weight: 600; }
+.prose :is(h1,h2,h3,h4,h5,h6) {
+  margin: 1em 0 0.35em;
+  font-size: 1.1em;
+  line-height: 1.4;
+}
+.prose pre { overflow-x: auto; }
+.prose > :first-child { margin-top: 0; }
+.prose > :last-child, .prose li > :last-child { margin-bottom: 0; }
