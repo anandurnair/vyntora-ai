@@ -109,3 +109,9 @@ Try these equivalent scenarios in Simulation or Copilot.
 In a signed-in workspace enable Gemini planner to send only the question to the model for structured scenario interpretation. Without Gemini, the local parser covers common phrases with explicit whole percentages. When a model response conflicts with recognized values, Vyntora can use local interpretation instead. Verify the displayed assumptions, especially for ambiguous requests. The financial calculations run locally. Explain with Gemini is a separate opt-in action sharing aggregate results and assumptions.
 
 Run node app/languages.test.mjs in apps/web for multilingual scenarios and node planner.test.mjs on Node 24 for simulated Gemini calls.
+
+### Voice questions
+
+Open Copilot or Simulation on localhost or HTTPS in a browser supporting Web Speech recognition. Choose English (India), Malayalam, Hindi or Tamil, press Speak and allow microphone access. Each tap captures one question. The final transcript submits automatically with the same workspace, history, document and Gemini settings as typed requests. Tap Stop before recognition finishes to discard the utterance, or during a reply to silence it. Use Read aloud to replay the latest result.
+
+The browser may send speech or text to its speech provider. Vyntora receives the transcript only and does not record audio. Check privacy requirements before using sensitive business information. Speech recognition and synthesized voices depend on browser, device, language and network. Mixed-language speech has no dedicated Manglish recognition locale. The microphone language controls transcription, not translation. Text input remains available.

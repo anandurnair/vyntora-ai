@@ -1,0 +1,32 @@
+.voice {
+  margin: 12px 0;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.voice > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.voice select {
+  background: var(--soft);
+  color: var(--ink);
+  border-color: var(--line);
+  min-height: 40px;
+  padding: 0 9px;
+}
+.voice button[aria-pressed="true"] {
+  background: var(--bad);
+  color: var(--loss);
+  border-color: var(--loss);
+}
+.voice small {
+  display: block;
+  margin: 8px 0;
+  font-size: 12px;
+}
+.voice [role="status"] {
+  color: var(--brand);
+}

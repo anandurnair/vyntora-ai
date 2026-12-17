@@ -1,4 +1,5 @@
 "use client";
+import Voice from "./Voice"
 import { useMemo, useRef, useState } from "react";
 import {
   RotateCcw,
@@ -62,14 +63,14 @@ export default function Simulation({ data, file, workspace, state, update }) {
   const low = Math.min(0, ...vals),
     high = Math.max(1, ...vals);
   const pos = (v) => (100 * (v - low)) / (high - low);
-  function change(next, amount = expenses, lang = language, source = "") {
+  function change(next, amount = expenses, lang = language, source = "",voiceTurn=null) {
     generation.current++;
     setAnswer("");
     wait(false);
     setNotice("");
-    update({ params: next, expenses: amount, saved, language: lang, source });
+    update({ params: next, expenses: amount, saved, language: lang, source,voiceTurn });
   }
-  async function apply(q) {
+  async function apply(q,voiceTurn=null) {
     const id = ++generation.current;
     let values,
       lang = detect(q),
@@ -107,7 +108,7 @@ export default function Simulation({ data, file, workspace, state, update }) {
       setNotice("No changes applied. " + languages[lang][4]);
       return;
     }
-    change(values, expenses, choice === "auto" ? lang : choice, source);
+    change(values, expenses, choice === "auto" ? lang : choice, source,voiceTurn);
     setQuestion("");
   }
   function keep() {
@@ -244,6 +245,9 @@ export default function Simulation({ data, file, workspace, state, update }) {
             {pending ? "Working…" : "Apply"} <ArrowRight />
           </button>
         </form>
+        <Voice limit={300} pending={pending} turn={state?.voiceTurn}
+          onQuestion={(text,token)=>{setQuestion(text);apply(text,token)}}
+          reply={after.safe?[labels[1],money(after.revenue),labels[2],money(after.gross),labels[3],display("margin",after.margin)].join(". "):""}/>
         <div className={s.buttons}>
           {examples.map((q) => (
             <button

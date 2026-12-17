@@ -1,4 +1,5 @@
 "use client"
+import Voice from "./Voice"
 import {useEffect, useRef, useState} from "react"
 import {Sparkles, ArrowUp, Trash2, X} from "lucide-react"
 import {db} from "./Workspace"
@@ -84,9 +85,10 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate}){
     return ()=>{active=false}
   },[workspace,batch,data,saved])
 
-  async function submit(event){
-    event.preventDefault()
-    const question=input.trim()
+  async function submit(event,spoken,voiceTurn){
+    event?.preventDefault()
+    const question=(spoken||input).trim()
+    if(spoken)setInput(spoken)
     if(!question||pending)return
     const hypothetical=wantsScenario(question)
     setPending(true);setNotice("")
@@ -100,7 +102,7 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate}){
           suggestion=await post("/planner",{question,kind:hypothetical?"scenario":"analysis"},{Authorization:"Bearer "+session.access_token})
           engine="Gemini planner · "+suggestion.model
           if(suggestion.scenario){
-            onSimulate(suggestion.scenario.params,suggestion.scenario.language,engine)
+            onSimulate(suggestion.scenario.params,suggestion.scenario.language,engine,voiceTurn)
             return
           }
         }catch(e){warnings.push(e.message+" Using local analysis.")}
@@ -108,7 +110,7 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate}){
       if(hypothetical){
         const params=localScenario(question)
         if(!params){setNotice("Please specify each percentage change or use Simulation.");return}
-        onSimulate(params,detect(question),warnings.join(" ")||"Local analysis")
+        onSimulate(params,detect(question),warnings.join(" ")||"Local analysis",voiceTurn)
         return
       }
       const params=plan(question,turns[0]?.params,suggestion)
@@ -120,7 +122,7 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate}){
         try{source=await evidence(workspace,question)}
         catch(e){source={answer:"Document search unavailable. "+e.message}}
       }
-      const turn={id:crypto.randomUUID(),question,params,engine,report,evidence:source}
+      const turn={voiceTurn,id:crypto.randomUUID(),question,params,engine,report,evidence:source}
       if(saved){
         const {error}=await db.from("copilot_turns").insert({workspace_id:workspace,report_id:batch,
           question,response:{version:1,params,engine}})
@@ -162,6 +164,8 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate}){
           <button disabled={pending||!input.trim()}>{pending?"Working…":"Ask"}<ArrowUp/></button>
         </div>
       </form>
+      <Voice limit={500} pending={pending} onQuestion={(text,token)=>submit(null,text,token)}
+        turn={turns[0]?.voiceTurn} reply={[turns[0]?.report.summary,turns[0]?.evidence?.answer].filter(Boolean).join(" ")}/>
       {gemini&&<p>Submitting sends your question to Google Gemini. Sales rows and retrieved passages stay out of the planner request.</p>}
       <p>Uses the full selected report. Dates are relative to its latest sale. Ask about a product by its exact name.</p>
       <div className={styles.prompts}>{prompts.slice(0,workspace?4:3).map(q=><button className="secondary" key={q} onClick={()=>{setInput(q);form.current.querySelector("textarea").focus()}}>{q}</button>)}</div>
