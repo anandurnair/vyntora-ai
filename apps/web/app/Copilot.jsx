@@ -35,6 +35,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { outlook } from "./outlook.mjs";
 import {snapshot,topic,advice} from "./business.mjs";
 import Business from "./Business";
 import { db, workspaceFetch } from "./Workspace";
@@ -56,8 +57,8 @@ function ChatReply({ children }) {
 
 const prompts = [
   "Give me business insights and an action plan",
-  "Which products have the highest margin?",
-  "Compare profit over the last 30 days",
+  "Explain the change in gross profit this week",
+  "Forecast revenue and profit for the next 7 days",
   "Show the revenue trend over 7 days",
 ];
 
@@ -314,7 +315,8 @@ export default function Copilot({
     stream("");
     if (!retry) setInput("");
     const normalized = normalizeQuestion(question);
-    const hypothetical = wantsScenario(normalized);
+    const insight = outlook(data, normalized, context[0]?.params.outlook);
+    const hypothetical = !insight && wantsScenario(normalized);
     const local = plan(question, previous?.params);
     setPending(true);
     setNotice("");
@@ -340,6 +342,7 @@ export default function Copilot({
         engine = "Local analysis";
       if (
         gemini &&
+        !insight &&
         !useLocal &&
         (grounded || !local.chat || (local.advice && !docs)) &&
         !(previous && local.follow && !hypothetical && !focus)
@@ -369,13 +372,15 @@ export default function Copilot({
         }
       }
       let params = plan(question, previous?.params, suggestion);
-      if (grounded && suggestion.chat) {
+      if (insight) {
+        params = insight;
+      } else if (grounded && suggestion.chat) {
         params = {chat:suggestion.chat,shared:Object.keys(shared)};
       } else if (focus && (summary || Object.values(profile).some(Boolean))) {
         params = {chat:advice(summary,profile,focus,!!priorFocus),shared:["local"]};
         suggestion = {};
       }
-      if (focus) params.focus = focus;
+      if (!insight && focus) params.focus = focus;
       if (hypothetical || suggestion.scenario) {
         const scenario =
           suggestion.scenario?.params || localScenario(normalized);

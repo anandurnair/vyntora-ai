@@ -113,3 +113,11 @@ Apply the memory_quota migration after copilot_history. The planner refuses requ
 - FastAPI has shared per-worker rolling limits of 20 imports, 60 knowledge calls and 240 analytics calls per minute. Keep the stateless API private behind the Next.js proxy and apply client-specific limits at the gateway. In-process limits reset on restart and cannot prevent one user exhausting the shared pool.
 - Run tests/isolation.sql, tests/quota.sql and tests/knowledge.sql separately on a test project. They use synthetic identities and roll back. Run python -m unittest and python eval_rag.py in apps/api after downloading the model. The benchmark tests six English paraphrases and two unrelated questions with local embeddings and extractive answers. It does not measure production accuracy.
 - Verify a real provider call with a configured, allowlisted test account. Enable Gemini and sales summary sharing. Ask for business insights and an action plan, then ask about pricing. Check the model attribution, cited products and costs against the active report. Disable sharing and start a new chat before testing unrelated questions.
+
+## Weekly analysis in Copilot
+
+Import [eight weeks of synthetic sales](weekly-sales.csv). Ask “Why is profit falling despite rising revenue?” The last week adds ₹840 in revenue, but Arc costs rise by ₹2,730 and Orbit costs rise by ₹490. Gross profit falls by ₹2,380. This attributes the change to recorded transactions. The report cannot establish why the supplier price changed.
+
+Ask “Forecast revenue for the next 7 days”. The estimate is ₹17,500 for June 26 through July 2, based on three weekly totals of ₹16,660, ₹17,500 and ₹18,340. The five earlier rolling forecasts each miss revenue by ₹1,680. A rising series exposes the lag in this baseline.
+
+Both answers use the full report locally. Each day must have at least one record for the trailing 14 days (comparison) or 28 days (forecast). Up to 12 weeks contribute to error estimates. Past absolute errors describe historical performance, not a confidence interval.
