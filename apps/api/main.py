@@ -16,7 +16,19 @@ from decimal import Decimal
 from fastapi import FastAPI, HTTPException, Request
 
 from knowledge import router as knowledge_router
-app = FastAPI(title="Vyntora")
+import os
+import secrets
+
+app = FastAPI(title="Vyntora", docs_url=None, redoc_url=None, openapi_url=None)
+api_secret = os.environ.get("VYNTORA_API_SECRET")
+if os.environ.get("RENDER") and not api_secret:
+    raise RuntimeError("VYNTORA_API_SECRET is required on Render")
+
+
+@app.get("/health")
+def health():
+    return {"ok": True}
+
 app.include_router(knowledge_router)
 
 # Per-worker overload protection. Paid model usage is enforced separately in Postgres.
@@ -35,6 +47,10 @@ def admit(bucket, now):
 
 @app.middleware("http")
 async def limit_processing(request: Request, call_next):
+    if api_secret and request.url.path != "/health" and not secrets.compare_digest(
+        request.headers.get("x-vyntora-key", "").encode(), api_secret.encode()
+    ):
+        return JSONResponse({"detail": "Access denied."}, status_code=403)
     bucket = request.url.path.split("/")[2:3]
     if request.method == "POST" and bucket and bucket[0] in windows and not admit(bucket[0], monotonic()):
         return JSONResponse({"detail": "Processing limit reached. Retry in a minute."},

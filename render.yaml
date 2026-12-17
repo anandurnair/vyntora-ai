@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: vyntora-api
+    runtime: python
+    plan: free
+    branch: feature/module-3-copilot
+    rootDir: apps/api
+    buildCommand: pip install -r requirements.txt && python download_model.py
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.11"
+      - key: VYNTORA_API_SECRET
+        generateValue: true
