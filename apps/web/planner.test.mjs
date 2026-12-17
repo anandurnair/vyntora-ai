@@ -9,6 +9,7 @@ Object.assign(process.env,{
 })
 for(const [status,expected] of [[400,'API key'],[403,'denied'],[404,'test-model'],[429,'quota'],[503,'503'],[200,'profit']]){
   global.fetch=async url=>{
+    if(String(url).endsWith("/consume_ai"))return Response.json(true)
     if(String(url).includes('supabase.co'))return Response.json({id:'tester'})
     if(String(url).includes("models?"))return Response.json({models:[]})
     assert.ok(String(url).endsWith('/models/test-model:generateContent'))
@@ -26,6 +27,7 @@ console.log('6 planner checks passed')
 process.env.VYNTORA_GEMINI_MODEL="gemini-2.5-flash"
 let calls=0
 global.fetch=async (url,options)=>{
+  if(String(url).endsWith("/consume_ai"))return Response.json(true)
   if(String(url).includes('supabase.co'))return Response.json({id:'tester'})
   calls++
   if(url.includes('2.5-flash:'))return Response.json({}, {status:404})
@@ -49,6 +51,7 @@ assert.equal(calls,4,'Skip the missing model and catalog on subsequent requests'
 process.env.VYNTORA_GEMINI_MODEL='gemini-1-flash'
 const signals=new Set()
 global.fetch=async(url,options)=>{
+  if(String(url).endsWith("/consume_ai"))return Response.json(true)
   if(String(url).includes('supabase.co'))return Response.json({id:'tester'})
   signals.add(options.signal)
   if(url.includes('1-flash:'))return Response.json({}, {status:404})
@@ -65,6 +68,7 @@ process.env.VYNTORA_GEMINI_MODEL='test-model'
 for(const [initial,retryAfter,next,expectedCalls] of [[503,'0',200,2],[503,'0',503,2],[503,'60',503,1],[429,'0',429,1]]){
   let attempts=0
   global.fetch=async url=>{
+    if(String(url).endsWith("/consume_ai"))return Response.json(true)
     if(String(url).includes('supabase.co'))return Response.json({id:'tester'})
     const status=++attempts===1?initial:next
     const functionCall={name:'analyze_report',args:{metric:'profit'}}
@@ -79,6 +83,7 @@ for(const [initial,retryAfter,next,expectedCalls] of [[503,'0',200,2],[503,'0',5
 console.log('Transient recovery, retry limit, backoff and quota tests passed')
 
 global.fetch=async(url,options)=>{
+  if(String(url).endsWith("/consume_ai"))return Response.json(true)
   if(String(url).includes("supabase.co"))return Response.json({id:"tester"})
   const payload=JSON.parse(options.body)
   assert.ok(payload.systemInstruction)
@@ -91,6 +96,7 @@ console.log("Simulation explanation passed")
 
 const multilingual = (kind,question) => POST(new Request("http://localhost/planner",{method:"POST",headers:{authorization:"Bearer test"},body:JSON.stringify({kind,question,language:"ml"})}))
 global.fetch=async(url,options)=>{
+  if(String(url).endsWith("/consume_ai"))return Response.json(true)
   if(String(url).includes("supabase.co"))return Response.json({id:"tester"})
   const payload=JSON.parse(options.body)
   if(payload.systemInstruction){
@@ -113,6 +119,7 @@ const audio=(body,auth=true)=>POST(new Request("http://localhost/planner",{metho
 let uploads=0
 let detected={language:"ml",transcript:"വില 10% കൂട്ടിയാൽ",query:"Raise prices by 10%"}
 global.fetch=async(url,options)=>{
+ if(String(url).endsWith("/consume_ai"))return Response.json(true)
  if(String(url).includes("supabase.co"))return Response.json({id:"tester"})
  uploads++
  const payload=JSON.parse(options.body)
@@ -134,6 +141,7 @@ assert.match(spokenSummary({voiceTurn:{language:"ml"},report:{metric:"profit",to
 console.log("Audio checks passed")
 
 global.fetch=async (url,options)=>{
+  if(String(url).endsWith("/consume_ai"))return Response.json(true)
   if(String(url).includes("supabase.co"))return Response.json({id:"tester"})
   const payload=JSON.parse(options.body)
   assert.equal(payload.toolConfig.functionCallingConfig.mode,"AUTO")
@@ -145,6 +153,7 @@ assert.equal((await greeting.json()).chat,"How can I help?")
 console.log("Conversational reply passed")
 
 global.fetch=async (url,options)=>{
+  if(String(url).endsWith("/consume_ai"))return Response.json(true)
   if(String(url).includes("supabase.co"))return Response.json({id:"tester"})
   assert.match(String(url),/streamGenerateContent/)
   assert.equal(JSON.parse(options.body).contents.length,3)
@@ -160,3 +169,16 @@ const lines=(await streamed.text()).trim().split("\n").map(line=>JSON.parse(line
 assert.equal(lines[0].text,"Hi ")
 assert.equal(lines.at(-1).result.chat,"Hi there 👋")
 console.log("Streaming checks passed")
+
+for(const [allowed,status] of [[false,429],[null,503]]){
+  let calls=0
+  global.fetch=async url=>{
+    if(String(url).endsWith("/consume_ai"))return Response.json(allowed)
+    if(String(url).includes("supabase.co"))return Response.json({id:"tester"})
+    calls++
+    throw Error("Unexpected Gemini request")
+  }
+  assert.equal((await multilingual("analysis","Hello")).status,status)
+  assert.equal(calls,0)
+}
+console.log("Quota checks passed")

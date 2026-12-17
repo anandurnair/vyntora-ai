@@ -2,7 +2,9 @@ from datetime import datetime
 from zipfile import ZipFile
 from openpyxl import load_workbook
 from starlette.concurrency import run_in_threadpool
-from collections import defaultdict
+from collections import defaultdict, deque
+from time import monotonic
+from fastapi.responses import JSONResponse
 import json
 
 
@@ -16,6 +18,29 @@ from fastapi import FastAPI, HTTPException, Request
 from knowledge import router as knowledge_router
 app = FastAPI(title="Vyntora")
 app.include_router(knowledge_router)
+
+# Per-worker overload protection. Paid model usage is enforced separately in Postgres.
+windows = {"knowledge": (60, deque()), "import": (20, deque()), "analytics": (240, deque())}
+
+
+def admit(bucket, now):
+    limit, arrivals = windows[bucket]
+    while arrivals and now - arrivals[0] >= 60:
+        arrivals.popleft()
+    if len(arrivals) >= limit:
+        return False
+    arrivals.append(now)
+    return True
+
+
+@app.middleware("http")
+async def limit_processing(request: Request, call_next):
+    bucket = request.url.path.split("/")[2:3]
+    if request.method == "POST" and bucket and bucket[0] in windows and not admit(bucket[0], monotonic()):
+        return JSONResponse({"detail": "Processing limit reached. Retry in a minute."},
+                            status_code=429, headers={"Retry-After": "60"})
+    return await call_next(request)
+
 columns = ["date", "product", "category", "units", "price", "cost"]
 
 

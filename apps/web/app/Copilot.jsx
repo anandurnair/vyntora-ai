@@ -55,6 +55,7 @@ function ChatReply({ children }) {
 }
 
 const prompts = [
+  "Give me business insights and an action plan",
   "Which products have the highest margin?",
   "Compare profit over the last 30 days",
   "Show the revenue trend over 7 days",
@@ -63,6 +64,7 @@ const prompts = [
 async function post(path, body, headers = {}, progress) {
   const res = await fetch(path, {
     method: "POST",
+    signal: AbortSignal.timeout(path==="/planner"?85000:30000),
     headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
@@ -317,7 +319,8 @@ export default function Copilot({
     setPending(true);
     setNotice("");
     const warnings = [];
-    const focus = !hypothetical && topic(normalized,local,context[0]?.params.focus);
+    const priorFocus=context.slice(0,5).find(t=>t.params.focus||t.params.metric||t.params.scenario)?.params.focus
+    const focus = !hypothetical && topic(normalized,local,priorFocus);
     let source = null;
     try {
       if (docs && !hypothetical) {
@@ -339,7 +342,7 @@ export default function Copilot({
         gemini &&
         !useLocal &&
         (grounded || !local.chat || (local.advice && !docs)) &&
-        !(previous && local.follow && !hypothetical)
+        !(previous && local.follow && !hypothetical && !focus)
       ) {
         try {
           const {
@@ -354,7 +357,7 @@ export default function Copilot({
               question,
               kind: hypothetical ? "scenario" : "analysis",
               stream: conversational,
-              business: grounded ? shared : undefined,
+              business: grounded ? {...shared,focus:focus||undefined} : undefined,
               context: conversational ? chatContext(context,grounded ? Object.keys(shared) : []) : [],
             },
             { Authorization: "Bearer " + session.access_token },
@@ -369,7 +372,7 @@ export default function Copilot({
       if (grounded && suggestion.chat) {
         params = {chat:suggestion.chat,shared:Object.keys(shared)};
       } else if (focus && (summary || Object.values(profile).some(Boolean))) {
-        params = {chat:advice(summary,profile,focus,!!context[0]?.params.focus),shared:["local"]};
+        params = {chat:advice(summary,profile,focus,!!priorFocus),shared:["local"]};
         suggestion = {};
       }
       if (focus) params.focus = focus;
@@ -397,7 +400,7 @@ export default function Copilot({
       if (params.chat)
         engine = !suggestion.chat ? "Vyntora" : "Gemini · " + suggestion.model;
       else if (docs && !params.scenario) params.docs = true;
-      if (params.follow) params.scope = previous?.report.scope || [];
+      if (params.follow && !params.chat) params.scope = previous?.report.scope || [];
       const report = project(data, question, params);
       if (source && params.chat) params.docs = true;
       if (params.docs && !source) {
@@ -777,7 +780,7 @@ export default function Copilot({
           {gemini && (
             <small>
               Gemini receives your question and up to four prior Gemini chat
-              exchanges. {Object.values(sharing).some(Boolean) ? "Advice sharing enabled · "+[sharing.sales&&"sales summary",sharing.profile&&"profile",sharing.docs&&docs&&"excerpts"].filter(Boolean).join(", ") : "Business data stays local. Use Business context to share."}
+              exchanges. {Object.values(sharing).some(Boolean) ? "Advice sharing enabled · "+[sharing.sales&&"sales summary",sharing.profile&&"profile",sharing.docs&&docs&&"excerpts"].filter(Boolean).join(", ") : "Report sharing off. Use Business context to share."}
             </small>
           )}
         </form>

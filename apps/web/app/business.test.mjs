@@ -22,3 +22,8 @@ assert.equal(chatContext(turns,["sales","profile"]).length,1)
 turns[0].params.docs=true
 assert.deepEqual(chatContext(turns,["sales","profile"]),[])
 console.log("Business context passed")
+const loss=snapshot([{product:"Lamp",category:"Home",day:"2026-01-01",price:100,units:3,cost:150}])
+assert.equal(loss.margin,"-50.0%")
+assert.match(advice(loss,{},"insights"),/Lamp recorded/)
+for(const [q,expected] of [["what about pricing","pricing"],["and new customers","customers"],["give me insights","insights"],["last week",""]])
+  assert.equal(topic(q,plan(q),"growth"),expected)

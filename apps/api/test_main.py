@@ -48,3 +48,14 @@ class SalesTests(unittest.TestCase):
         for data in ("[]", "{}", '[["2026-01-01","Audio",1,1.5,1]]'):
             with self.assertRaises(HTTPException):
                 summarize(data)
+
+class BudgetTests(unittest.TestCase):
+    def test_window(self):
+        from main import windows,admit
+        from collections import deque
+        from unittest.mock import patch
+        with patch.dict(windows, {"test":(2,deque())}):
+            self.assertTrue(admit("test",0))
+            self.assertTrue(admit("test",1))
+            self.assertFalse(admit("test",59))
+            self.assertTrue(admit("test",60))
