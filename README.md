@@ -1,132 +1,114 @@
-# Vyntora
-Workspace-based sales analytics, document search, business copilot and scenario modeling. Configure Supabase below before starting the web app.
+# Vyntora AI
 
-## Local setup
-Use Python 3.11+ and Node 22+. In one terminal run
+**Sales analytics, document search and what-if planning for small businesses.**
 
-    cd apps/api
-    python -m venv .venv
-    source .venv/bin/activate
-    pip install -r requirements.txt
-    python -m unittest
-    python -m uvicorn main:app --port 8135
+[Open Vyntora](https://vyntora-azure.vercel.app/) · [Application source](https://github.com/anandurnair/vyntora-ai/tree/feature/module-3-copilot) · [Sample sales CSV](docs/sample-sales.csv) · [Architecture](#architecture)
 
-In another terminal run
+Which product earned the most money? Which kept the highest margin? Vyntora lets a team answer both from a spreadsheet, check a policy against its source, and test a price change before committing to it.
 
-    cd apps/web
-    npm ci
-    npm run dev
+## Try it with two sales
 
-Open http://localhost:3000. Next.js proxies /api to FastAPI. Set API_URL before building for another backend. Run npm run build and npm start to test production mode.
+Sign in, create a workspace and upload the [sample CSV](docs/sample-sales.csv) in **Data management**. Select that report in **Overview**.
 
-## Data contract
-POST /api/import accepts raw UTF-8 CSV or single-sheet XLSX with the exact header below. Use values only, with ISO dates or Excel date cells. Maximum 1 MB and 10,000 rows. Use synthetic data only. Guest imports are temporary. Signed-in workspace imports are saved in Supabase after validation.
+| Where | What to try | Expected result |
+| --- | --- | --- |
+| Overview | Check the report totals | ₹540 revenue, ₹240 gross profit, 44.44% gross margin |
+| Copilot | Which product generated the most revenue? | Arc leads with ₹300 |
+| Copilot | Which product has the highest margin? | Orbit leads at 50%, compared with Arc at 40% |
+| Simulation | Raise all prices by 10% and hold volume and costs fixed | Revenue rises to ₹594 and gross profit to ₹294 |
 
-    date,product,category,units,price,cost
-    2026-06-01,Arc,Audio,3,100,60
+To test **Knowledge**, upload a text file containing “Our minimum gross margin is 45%.” Ask for the minimum margin and inspect the cited passage. The sample report falls just short of that target.
 
-Each row represents units sold on one date. Unit price and unit cost are INR with up to two decimal places. The API returns integer paise. The dashboard sums units times unit price for revenue and subtracts units times unit cost for gross profit. Margin is total gross profit divided by total revenue. Zero revenue gives an undefined margin. Date windows end at the latest date in the file. Only dates with records are plotted. Use distinct product names for distinct products.
+## Architecture
 
-## Connect accounts
-For a fresh Supabase instance apply the SQL in supabase/migrations in filename order once. Skip this step on an instance with these migrations already installed. Enable email and password authentication. Add http://localhost:3000 and your deployed origin to the allowed redirect URLs in Authentication → URL Configuration.
+```mermaid
+flowchart TB
+    UI["Browser · React and ECharts<br/>Reports, chat and scenario calculations"]
+    WEB["Next.js · Vercel<br/>Authenticated API proxy and planner"]
+    DB[("Supabase<br/>Auth · PostgreSQL · pgvector")]
+    API["FastAPI · Render<br/>File validation, analytics and MiniLM"]
+    AI["Google Gemini<br/>Optional planning, chat and transcription"]
+    LOCAL["Ollama · optional<br/>Document answer generation"]
+    UI <-->|"Session, workspace rows and vector search"| DB
+    UI <-->|"Processing and planner requests"| WEB
+    WEB -->|"Session and quota checks"| DB
+    WEB <-->|"Shared secret over HTTPS"| API
+    WEB -.->|"Question and enabled context or audio"| AI
+    API -.->|"Retrieved passages"| LOCAL
+    classDef primary fill:#253da8,color:#fff,stroke:#243382
+    classDef service fill:#edf2ff,color:#152856,stroke:#8398d3
+    classDef optional fill:#e4f7f2,color:#104b42,stroke:#48a596
+    class UI primary
+    class WEB,DB,API service
+    class AI,LOCAL optional
+```
 
-Create apps/web/.env.local using the project Connect panel and restart Next.js. Set the same variables before building a hosted frontend. Use only the public publishable key here.
+[Diagram source](docs/architecture.mmd) · Dashed connections are optional.
 
-    NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
-    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME
+**Sales.** Next.js checks the session before forwarding uploads to FastAPI. The browser saves validated rows through Supabase under the user's workspace permissions. FastAPI computes dashboard aggregates. Copilot and Simulation use the full selected report, independent of dashboard filters. Money is represented in integer paise.
 
-Allow your app origin and its /reset URL in Supabase Auth redirect URLs. Visit /signup to register. Use /login to sign in, /forgot for password recovery and /profile for account and workspace settings. Confirm your email if prompted. Create a workspace and upload the CSV example above. Refresh and check for ₹300 revenue and ₹120 gross profit. Each file creates a separate report. The newest loads by default and the picker offers the most recent 100 reports. Only normalized rows and metadata are stored, not the raw file.
+**Retrieval.** FastAPI splits text into overlapping passages and produces 384-dimensional MiniLM embeddings. The browser stores them in PostgreSQL and retrieves up to four matches using pgvector cosine similarity. The default answer quotes the source. An optional Ollama model can generate an answer from retrieved passages.
 
-Owners can grant access by verified account email. Editors can import, viewers can read and export. Refresh after membership changes. Test isolation with two accounts in separate browser profiles. The SQL fixtures in tests/isolation.sql are for a disposable local database only.
+**AI and privacy.** Local rules handle supported questions and calculations without a Gemini key. With Gemini enabled, the planner can interpret requests or return conversational advice. It can receive recent chat context, explicitly enabled summaries, business details or document excerpts. Voice transcription sends recorded audio to Google when selected. The planner excludes raw sales rows. Simulations show the effect of assumptions, not a demand forecast.
 
-The FastAPI validation endpoint remains public and stateless. Configure HTTPS, request limits and abuse protection before taking production uploads. Database access uses the browser session and row-level security. No service key is needed.
+## Run locally
 
-## Analytics
-POST /api/analytics takes a JSON array of [ISO date, category, units, unit price in paise, unit cost in paise] rows. It returns revenue, gross profit and units by category and across all categories (empty category). Positive day counts indicate current 7, 30 or 90 day windows. Negative counts indicate the immediately preceding window. Zero represents the full report.
+Use Node.js 24, Python 3.12 and a fresh Supabase project. The commands below assume a POSIX shell.
 
-The dashboard requests these metrics once on load or import, including when reopening saved reports. FastAPI receives those fields for calculation without storing them. Names of products are omitted from analytics requests. Charts, tables and margin formatting remain in the browser. Restart both services after updating the Python dependencies.
+```bash
+git clone --branch feature/module-3-copilot https://github.com/anandurnair/vyntora-ai.git
+cd vyntora-ai
+```
 
-## Module 2 — Knowledge
+### 1. Configure Supabase
 
-Use Python 3.11 or 3.12. From apps/api with the virtual environment active, run
+Apply the [SQL migrations](https://github.com/anandurnair/vyntora-ai/tree/feature/module-3-copilot/supabase/migrations) once in filename order. Enable email/password sign-in. Allow both `http://localhost:3000/dashboard` and `http://localhost:3000/reset` in Auth redirect settings. For public registration, [configure SMTP](https://supabase.com/docs/guides/auth/auth-smtp).
 
-    python -m pip install -r requirements.txt
-    python download_model.py
-    python -m unittest
-    python -m uvicorn main:app --port 8135
+Create `apps/web/.env.local` with your project's public values.
 
-The downloader verifies SHA-256 hashes for the quantized Xenova/all-MiniLM-L6-v2 ONNX export and tokenizer from Hugging Face (~24 MB). Model files stay in apps/api/.models. The API runs inference locally on CPU. No model key is needed.
+```dotenv
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+```
 
-Open Knowledge in your workspace, add a text document, then ask a question about it and check the source passage.
+### 2. Start FastAPI
 
-For persistent search use a signed-in workspace. Existing installations need the workspace_knowledge migration once. Apply all migrations in order on a new project. Owners and editors can upload and delete. Viewers can search. Only extracted text, page numbers, filenames, metadata and embeddings persist, so treat the database as sensitive. Deletion cascades to passages. Test tests/knowledge.sql only in an isolated disposable database.
+```bash
+cd apps/api
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python download_model.py
+python -m uvicorn main:app --port 8135
+```
 
-- Upload a text PDF (up to 50 pages), Markdown or UTF-8 TXT under 2 MB. No OCR. Split large files at 80 passages. English works best.
-- FastAPI extracts overlapping passages, embeds them into 384 dimensions and returns them to the browser. The browser uses the signed-in user's Supabase session to insert each document atomically. Postgres RLS restricts reads and writes by membership.
-- pgvector returns up to four passages by cosine similarity (minimum 0.35). Scores are heuristics. Verify important answers against the displayed source text.
-- By default MiniLM ranks sentences and returns a direct excerpt. For generative RAG, run Ollama on the API machine, pull an installed model such as qwen2.5:3b and set VYNTORA_OLLAMA_MODEL=qwen2.5:3b before starting FastAPI. The local generator receives the question and passages. On timeout or invalid citation the service falls back to extractive search. Generated answers may be incorrect.
-- This is a development setup. The stateless inference endpoints do not have database credentials. They accept unauthenticated requests and process one request per worker at a time. Before public deployment add authentication, rate limits and sandboxed PDF processing with memory and time limits. Use synthetic documents for testing.
+Check [API health](http://127.0.0.1:8135/health). Keep the local server bound to loopback.
 
-## Module 3 — Business copilot
+### 3. Start Next.js
 
-Open Copilot in the sidebar. Choose a sales report from Overview first. The copilot uses that full report independently of the dashboard filters. No Gemini key is needed for the local rules and calculations.
+In a second terminal from the repository root, run the following and open [localhost:3000](http://localhost:3000).
 
-Try "Which products have the highest margin?", "What about 30 days?", "Compare profit over 7 days" or "Show the revenue trend". Use exact product or category names. The active scope is shown with each result. Verify that scope before using an answer. The parser supports a limited set of questions, not arbitrary SQL, forecasts or causal inference. Periods end on the latest report date. Last month is the calendar month preceding that date. Partial windows may contain gaps. Profit is gross profit. Margin divides total gross profit by total sales. Loss warnings and cost checks are arithmetic suggestions.
+```bash
+cd apps/web
+npm ci
+npm run dev
+```
 
-The signed-in report comes from the existing Supabase read_sales RPC. Calculations run in the browser using integer paise. The Include documents option runs the Module 2 search against the active workspace and shows cited evidence alongside the sales calculation. It does not automatically interpret a policy as a numeric target. With no local generator installed, the document answer is an excerpt.
+To enable Gemini, add `GEMINI_API_KEY`, `VYNTORA_GEMINI_MODEL` and `VYNTORA_PLANNER_USERS` (comma-separated Supabase user UUIDs) to the server environment and restart Next.js. Keep secrets out of Git and client-side variables.
 
-Apply the copilot_history migration once after the earlier migrations (already applied to the connected project). Signed-in conversations with a saved report store questions and validated plan fields, not retrieved document text. Use New chat to start a separate thread and History to search and reopen chats for this report. Older unthreaded messages stay together. Earlier messages load in groups of ten. Regeneration and edits append a new exchange. Ask again to refresh citations. Clear history deletes all of your questions for that report. Membership and ownership are required to access history. Treat questions as sensitive.
+## Verification
 
-### Optional Gemini function calling
-In apps/web/.env.local configure server-only GEMINI_API_KEY, VYNTORA_GEMINI_MODEL (a Gemini model supporting function calling) and VYNTORA_PLANNER_USERS (comma-separated Supabase Auth UUIDs). Restart Next.js. Leave these unset to disable external planning. Never use NEXT_PUBLIC for the Gemini key. Sign in with an allowed account and select Gemini planner. Conversational requests send your question and up to four prior Gemini text exchanges from this chat to Google. Avoid sensitive details. Raw sales rows are excluded. Open Business context (sliders beside History) to save a private Supabase profile and goal per user and workspace. Local business advice uses the selected full report. Optional Gemini sharing resets on leaving Copilot. Choose summary (dates, totals, up to six categories and leading products), profile, or excerpts separately. Excerpts require Docs and include at most three passages of 600 characters each. Treat model recommendations as hypotheses. Private report history can include details quoted in replies. Clearing profile fields does not erase chat history. Prior Gemini advice is eligible for context only while its sharing categories are enabled. Document replies are excluded from model history. Gemini prose streams into the conversation. Try asking which product earned the most revenue and then “What if I increase its price by 10%?” to compare actual and simulated results over the full report. Greetings and common follow-ups run locally. Gemini can answer conversational questions directly or request analysis or simulation. Report follow-ups use the selected report history locally. Chat messages and replies are stored in private history when a report is active. The browser executes the calculation and falls back to local rules on failure. Configure provider spending caps separately from the application quotas.
+Run from the repository root with the Python environment active and web dependencies installed.
 
-From apps/web run `node app/insights.test.mjs` and `npm run build`. With both servers running, test suggested prompts, check chart figures against Overview, switch reports and confirm private history with two accounts. Verify citations after deleting a source.
+```bash
+(cd apps/api && python -m unittest)
+(cd apps/web && node --test app/*.test.mjs planner.test.mjs && npm run build)
+```
 
-## Module 4 — Business simulation
+Run SQL isolation and quota fixtures only in a disposable test project.
 
-Select a report in Overview, then choose Simulation. It uses the whole report, regardless of dashboard date and category filters. Try “What if prices rise 10% and volume drops 5%?” in Copilot or Simulation. The local parser recognizes simple whole percentages for selling price, sales volume, unit cost, operating expenses and target gross margin. Separate changes with “and”. Each prompt starts from baseline, so check the displayed assumptions before comparing.
+## Deployment
 
-- Selling price and volume multiply revenue. Unit cost and volume multiply cost of goods. Aggregate totals round to paise. Fractional volume represents expected units at a constant product mix.
-- Operating expenses are optional fixed costs for the full period in INR. Gross profit excludes these expenses. Enter zero explicitly if there are none. Break-even units round up using the average contribution per projected unit and require positive contribution.
-- The gross margin target assumes unchanged projected volume and cost. Required revenue equals projected cost of goods divided by one minus the target margin fraction. Volume alone cannot increase margin at an unchanged mix.
-- Compare up to three sets of assumptions in memory. They share the same base expenses and reset on report change or reload. No writes to sales records or schema changes.
-- In a signed-in workspace, Explain with Gemini sends aggregate amounts and assumptions to the same authorized server route as the planner. This optional action shares financial totals with Google. Check any advice against the calculated figures. Calculations and prompt parsing run locally even when Gemini is unavailable.
+Deploy `apps/api` using the Render blueprint and `apps/web` on Vercel from the application branch. Set Vercel's `API_URL` to the HTTPS Render origin and copy Render's `VYNTORA_API_SECRET` into the matching server-only Vercel variable. Configure the Supabase variables before building and allow the production dashboard and reset URLs.
 
-Run node app/simulation.test.mjs from apps/web for financial checks. Use node planner.test.mjs on Node 24 for mocked AI route tests.
-
-### Multilingual scenarios
-
-Simulation detects English, Malayalam, Manglish (Malayalam in Latin letters), Hindi and Tamil. Use Response language to choose the summary and optional Gemini explanation language. The rest of the interface remains in English.
-
-Try these equivalent scenarios in Simulation or Copilot.
-
-- Increase prices by 10% and reduce volume by 5%
-- വില 10% കൂട്ടിയാൽ വിൽപ്പന 5% കുറഞ്ഞാൽ
-- Price 10% koottiyal sales 5% kurayum
-- कीमत 10% बढ़ाएं और बिक्री 5% घटाएं
-- விலையை 10% அதிகரித்து விற்பனையை 5% குறைத்தால்
-
-In a signed-in workspace enable Gemini planner to send only the question to the model for structured scenario interpretation. Without Gemini, the local parser covers common phrases with explicit whole percentages. When a model response conflicts with recognized values, Vyntora can use local interpretation instead. Verify the displayed assumptions, especially for ambiguous requests. The financial calculations run locally. Explain with Gemini is a separate opt-in action sharing aggregate results and assumptions.
-
-Run node app/languages.test.mjs in apps/web for multilingual scenarios and node planner.test.mjs on Node 24 for simulated Gemini calls.
-
-### Voice questions
-
-Open Copilot or Simulation on localhost or HTTPS. In a signed-in workspace the default Speak action uses Gemini Audio with the same server model, API key and user allowlist as the planner. It works independently of the text planner toggle. Use a Gemini model supporting inline audio and structured JSON.
-
-Speak captures one question. After a pause, Send now, or 28 seconds, the browser sends a mono 16 kHz WAV to the authenticated Next.js planner. Stop during recording discards the clip. Once sent, cancellation cannot recall it. Google receives the audio. Vyntora does not persist the recording. Saved report history can retain the English interpretation as a question. Never record sensitive conversations without permission.
-
-Gemini returns a transcript, language and English interpretation. Check these against the displayed assumptions. English, Malayalam, Hindi, Tamil and mixed Malayalam-English (Manglish) are supported for detection. Speech playback uses installed browser voices. Short spoken metric summaries and simulation results follow the detected language. The dashboard, detailed commentary and retrieved documents may remain in English. Browser support, microphone quality and accents affect results.
-
-Voice settings offers manual browser speech recognition. Guest mode defaults to browser recognition. If Gemini is unavailable, select Try browser voice and repeat the question. Browser speech services may process audio online. Type instead if microphone permission is unavailable.
-
-Run node planner.test.mjs on Node 24 for mocked transcription, authorization and size checks. To test live, ask for total revenue in Malayalam, then a price increase in Hindi without changing language settings.
-
-### Business memory and service limits
-
-Apply the memory_quota migration after copilot_history. The planner refuses requests if the usage check fails. The connected project has this migration. Save existing browser-only preferences once in Copilot → Business context to sync them. Clearing fields and saving removes their values. Losing membership deletes the associated profile. The last successful save wins across devices. External sharing choices stay temporary.
-
-- Each allowlisted account gets 12 planner submissions per UTC minute and 200 per UTC day across instances. Includes voice and simulation. A failed generation consumes a slot. Internal retries count as part of the same submission. This is not a token budget. JSON requests are capped at 48 KiB.
-- FastAPI has shared per-worker rolling limits of 20 imports, 60 knowledge calls and 240 analytics calls per minute. Keep the stateless API private behind the Next.js proxy and apply client-specific limits at the gateway. In-process limits reset on restart and cannot prevent one user exhausting the shared pool.
-- Run tests/isolation.sql, tests/quota.sql and tests/knowledge.sql separately on a test project. They use synthetic identities and roll back. Run python -m unittest and python eval_rag.py in apps/api after downloading the model. The benchmark tests six English paraphrases and two unrelated questions with local embeddings and extractive answers. It does not measure production accuracy.
-- Verify a real provider call with a configured, allowlisted test account. Enable Gemini and sales summary sharing. Ask for business insights and an action plan, then ask about pricing. Check the model attribution, cited products and costs against the active report. Disable sharing and start a new chat before testing unrelated questions.
+[Engineering reference](docs/engineering.md) covers file limits, workspace roles, multilingual scenarios, voice controls and quotas.
