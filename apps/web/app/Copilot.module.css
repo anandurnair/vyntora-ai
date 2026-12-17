@@ -1,0 +1,22 @@
+.wrap { max-width: 1050px; margin: auto; overflow-wrap: anywhere; }
+.wrap article { margin-top: 20px; }
+.wrap h2, .actions, .line, .prompts { display: flex; align-items: center; gap: 10px; }
+.wrap h2 svg { color: var(--brand); }
+.wrap p { margin: 8px 0 14px; line-height: 1.6; }
+.wrap textarea { display: block; resize: vertical; width: 100%; font: inherit; color: inherit; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; outline-color: var(--brand); padding: 16px; margin: 18px 0 12px; }
+.actions, .prompts, .line { flex-wrap: wrap; }
+.actions button:last-child { margin-left: auto; }
+.actions button[aria-pressed="true"] { color: var(--brand); background: var(--tint); border-color: var(--brand); }
+.prompts { border-top: 1px solid var(--line); padding-top: 16px; }
+.prompts button { text-align: left; padding: 8px 12px; }
+.line { justify-content: space-between; }
+.line small { color: var(--muted); }
+.summary { margin: 16px 0; font-size: 16px; line-height: 1.65; }
+.plot { height: 240px; width: 100%; }
+.sources, .wrap details { margin: 14px 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.wrap summary { cursor: pointer; color: var(--brand); font-weight: 600; }
+.wrap details .line { margin: 10px 0; }
+@media (max-width: 600px) {
+  .wrap article { padding: 15px; }
+  .actions button, .prompts button { width: 100%; }
+}

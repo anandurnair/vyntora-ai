@@ -1,0 +1,181 @@
+"use client"
+import {useEffect, useRef, useState} from "react"
+import {Sparkles, ArrowUp, Trash2, X} from "lucide-react"
+import {db} from "./Workspace"
+import {plan, analyze, formatValue} from "./insights.mjs"
+import styles from "./Copilot.module.css"
+
+const prompts=[
+  "Which products have the highest margin?",
+  "Compare profit over the last 30 days",
+  "Show the revenue trend over 7 days",
+  "Show revenue and find our sales target document"
+]
+
+async function post(path,body,headers={}){
+  const res=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body)})
+  const data=await res.json().catch(()=>null)
+  if(!res.ok||data==null) throw Error(data?.error||data?.detail||"Service unavailable.")
+  return data
+}
+
+async function evidence(w,question){
+  if(!w)return {answer:"Switch to a signed-in workspace to search saved documents."}
+  const query_vector=await post("/api/knowledge/query",{question})
+  const {data,error}=await db.rpc("search_documents",{w,query_vector})
+  if(error)throw Error(error.message)
+  if(!data.length)return {answer:"No matching workspace passages."}
+  const reply=await post("/api/knowledge/answer",{question,sources:data.map(d=>d.passage)})
+  return {...reply,hits:data}
+}
+
+function Chart({report,light}){
+  const ref=useRef(null)
+  useEffect(()=>{
+    let chart,observer,cancelled=false
+    import("echarts").then(ec=>{
+      if(cancelled)return
+      const color=light?"#52637e":"#bfc9de"
+      const trend=report.points.length>0&&report.caption.includes("by day")
+      chart=ec.init(ref.current,null,{renderer:"svg"})
+      chart.setOption({
+        aria:{enabled:true},grid:{left:8,right:14,top:14,bottom:8,containLabel:true},
+        tooltip:{trigger:"axis",renderMode:"richText",valueFormatter:v=>formatValue(report.metric,v)},
+        xAxis:{type:"category",data:report.points.map(p=>p.name),axisLabel:{color,width:85,overflow:"truncate"}},
+        yAxis:{type:"value",axisLabel:{color,formatter:v=>formatValue(report.metric,v)},splitLine:{lineStyle:{color:light?"#e1e7f0":"#394054"}}},
+        series:[{type:trend?"line":"bar",barMaxWidth:44,showSymbol:report.points.length<12,
+          itemStyle:{color:light?"#3159d9":"#a292ff"},data:report.points.map(p=>p.value)}]
+      })
+      observer=new ResizeObserver(()=>chart.resize())
+      observer.observe(ref.current)
+    })
+    return ()=>{cancelled=true;observer?.disconnect();chart?.dispose()}
+  },[report,light])
+  return <div>
+    <h2>{report.caption}</h2>
+    <div className={styles.plot} ref={ref}/>
+    <details><summary>View figures</summary>
+      {report.points.map(p=><div className={styles.line} key={p.name}><span>{p.name}</span><strong>{formatValue(report.metric,p.value)}</strong></div>)}
+    </details>
+  </div>
+}
+
+export default function Copilot({data,workspace,batch,file,light}){
+  const [turns,setTurns]=useState([]),[input,setInput]=useState(""),[pending,setPending]=useState(false)
+  const [notice,setNotice]=useState(""),[gemini,enable]=useState(false),[docs,toggle]=useState(false)
+  const confirm=useRef(null),form=useRef(null)
+  const saved=!!(workspace&&batch)
+  useEffect(()=>{
+    if(!saved)return
+    let active=true
+    setPending(true)
+    db.from("copilot_turns").select("id,question,response").eq("workspace_id",workspace)
+      .eq("report_id",batch).order("created_at",{ascending:false}).limit(20).then(({data:history,error})=>{
+        if(!active)return
+        if(error)setNotice("History unavailable. "+error.message)
+        else setTurns(history.filter(t=>t.response?.version===1).map(t=>({
+          id:t.id,question:t.question,params:t.response.params,engine:t.response.engine,
+          report:analyze(data,t.question,t.response.params),
+          evidence:t.response.params.docs?{answer:"Ask again to retrieve current document passages."}:null
+        })))
+        setPending(false)
+      })
+    return ()=>{active=false}
+  },[workspace,batch,data,saved])
+
+  async function submit(event){
+    event.preventDefault()
+    const question=input.trim()
+    if(!question||pending)return
+    setPending(true);setNotice("")
+    const warnings=[]
+    try{
+      let suggestion={},engine="Local analysis"
+      if(gemini){
+        try{
+          const {data:{session}}=await db.auth.getSession()
+          if(!session)throw Error("Sign in again.")
+          suggestion=await post("/planner",{question},{Authorization:"Bearer "+session.access_token})
+          engine="Gemini planner"
+        }catch(e){warnings.push(e.message+" Using local analysis.")}
+      }
+      const params=plan(question,turns[0]?.params,suggestion)
+      if(docs)params.docs=true
+      if(params.follow)params.scope=turns[0]?.report.scope||[]
+      const report=analyze(data,question,params)
+      let source=null
+      if(params.docs){
+        try{source=await evidence(workspace,question)}
+        catch(e){source={answer:"Document search unavailable. "+e.message}}
+      }
+      const turn={id:crypto.randomUUID(),question,params,engine,report,evidence:source}
+      if(saved){
+        const {error}=await db.from("copilot_turns").insert({workspace_id:workspace,report_id:batch,
+          question,response:{version:1,params,engine}})
+        if(error)warnings.push("Answer shown locally. History could not be saved.")
+      }
+      setTurns(old=>[turn,...old].slice(0,20))
+      setInput("");setNotice(warnings.join(" "))
+    }catch(e){setNotice(e.message)}
+    finally{setPending(false)}
+  }
+
+  async function clear(){
+    confirm.current.close()
+    setPending(true)
+    try{
+      if(saved){
+        const {error}=await db.from("copilot_turns").delete().eq("workspace_id",workspace).eq("report_id",batch)
+        if(error)throw Error(error.message)
+      }
+      setTurns([]);setNotice("")
+    }catch(e){setNotice(e.message)}
+    finally{setPending(false)}
+  }
+
+  return <div className={styles.wrap}>
+    <section><div><h1>Business copilot</h1>
+      <p>{file||(!workspace?"Nova Retail · Demo":"No sales report")} · {saved?"Private history · Latest 20":"Temporary conversation"}</p></div>
+      {!!turns.length&&<button className="secondary" disabled={pending} onClick={()=>confirm.current.showModal()}><Trash2/> Clear history</button>}
+    </section>
+    <article>
+      <h2><Sparkles/> Ask about your business</h2>
+      <form onSubmit={submit} ref={form}>
+        <textarea aria-label="Business question" placeholder="Which category generated the most profit?" rows={2}
+          disabled={pending} value={input} maxLength={500} onChange={e=>setInput(e.target.value)}
+          onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();form.current.requestSubmit()}}}/>
+        <div className={styles.actions}>
+          {workspace&&<button type="button" className="secondary" aria-pressed={docs} onClick={()=>toggle(!docs)}>Include documents</button>}
+          {workspace&&<button type="button" className="secondary" aria-pressed={gemini} onClick={()=>enable(!gemini)}>Gemini planner</button>}
+          <button disabled={pending||!input.trim()}>{pending?"Working…":"Ask"}<ArrowUp/></button>
+        </div>
+      </form>
+      {gemini&&<p>Submitting sends your question to Google Gemini. Sales rows and retrieved passages stay out of the planner request.</p>}
+      <p>Uses the full selected report. Dates are relative to its latest sale. Ask about a product by its exact name.</p>
+      <div className={styles.prompts}>{prompts.slice(0,workspace?4:3).map(q=><button className="secondary" key={q} onClick={()=>{setInput(q);form.current.querySelector("textarea").focus()}}>{q}</button>)}</div>
+      {notice&&<p role="status">{notice}</p>}
+    </article>
+    <div aria-live="polite">
+      {turns.map(t=><article key={t.id}>
+        <div className={styles.line}><h2>{t.question}</h2><small>{t.engine}</small></div>
+        {t.report.range&&<p>{t.report.range}</p>}
+        <div className={styles.summary}>{t.report.summary}</div>
+        {!!t.report.points?.length&&<Chart report={t.report} light={light}/>}
+        {t.evidence&&<div className={styles.sources}>
+          <h2>Workspace documents</h2>
+          <p>{t.evidence.mode}</p>
+          {t.evidence.answer} {t.evidence.source&&"["+t.evidence.source+"]"}
+          {t.evidence.hits?.map((h,i)=><details key={i} open={i+1===t.evidence.source}>
+            <summary>[{i+1}] {h.filename} · p. {h.page}</summary><p>{h.passage}</p>
+          </details>)}
+        </div>}
+        <button className="secondary" onClick={()=>{setInput(t.question);form.current.querySelector("textarea").focus()}}>Ask again</button>
+      </article>)}
+    </div>
+    <dialog ref={confirm} aria-label="Clear conversation">
+      <section><h2>Clear your history for this report?</h2><button className="close" aria-label="Close" onClick={()=>confirm.current.close()}><X/></button></section>
+      <p>This removes all your saved questions for this report.</p>
+      <footer><button className="secondary" onClick={()=>confirm.current.close()}>Cancel</button><button onClick={clear}>Clear history</button></footer>
+    </dialog>
+  </div>
+}
