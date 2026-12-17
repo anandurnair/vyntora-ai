@@ -1,6 +1,4 @@
 import "@fontsource-variable/inter";
-import "./style.css";
-import "./studio.css";
 export const metadata = { title: "Vyntora · Business intelligence" };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
