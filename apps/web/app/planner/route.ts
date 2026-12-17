@@ -3,8 +3,8 @@ import {createClient} from "@supabase/supabase-js"
 // Only the question leaves Vyntora. Gemini can request one read-only operation.
 export async function POST(request:Request){
   const error=(message:string,status:number)=>Response.json({error:message},{status})
-  const key=process.env.GEMINI_API_KEY
-  const model=process.env.VYNTORA_GEMINI_MODEL
+  const key=process.env.GEMINI_API_KEY?.trim()
+  const model=process.env.VYNTORA_GEMINI_MODEL?.trim().replace(/^models\//,"")
   const users=(process.env.VYNTORA_PLANNER_USERS||"").split(",").map(id=>id.trim())
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL
   const publishable=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
@@ -29,16 +29,27 @@ export async function POST(request:Request){
   try{
     const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{
       method:"POST",headers:{"x-goog-api-key":key,"Content-Type":"application/json"},
-      cache:"no-store",signal:AbortSignal.timeout(12000),
+      cache:"no-store",signal:AbortSignal.timeout(25000),
       body:JSON.stringify({
         contents:[{role:"user",parts:[{text:body.question}]}],
         tools:[{functionDeclarations:[{name:"analyze_report",description:"Choose a supported sales metric and optional document retrieval. Use none when no sales metric applies. Set documents for policies, contracts or targets.",parameters}]}],
         toolConfig:{functionCallingConfig:{mode:"ANY",allowedFunctionNames:["analyze_report"]}}
       })
     })
-    if(!res.ok)throw Error()
+    if(!res.ok){
+      // Never forward Google's raw response as it can contain sensitive data.
+      const failure=(await res.json().catch(()=>null))?.error
+      const reason=failure?.details?.find?.((d:any)=>d?.reason)?.reason
+      if(res.status===401||reason==="API_KEY_INVALID"||/api key (not valid|expired)/i.test(failure?.message||""))
+        return error("Gemini rejected the API key. Check GEMINI_API_KEY in apps/web/.env.local and restart Next.js.",502)
+      if(res.status===403)return error("Gemini denied access (403). Check API key restrictions and project access.",502)
+      if(res.status===404)return error("Gemini model "+model+" was not found (404). Check VYNTORA_GEMINI_MODEL in apps/web/.env.local.",502)
+      if(res.status===429)return error("Gemini rate or quota limit reached (429). Check usage in Google AI Studio.",429)
+      if(res.status===400)return error("Gemini rejected the request (400). Check model support for function calling and regional availability.",502)
+      return error("Gemini returned HTTP "+res.status+". Try again later.",502)
+    }
     const call=(await res.json()).candidates?.[0]?.content?.parts?.find((p:any)=>p.functionCall)?.functionCall
-    if(call?.name!=="analyze_report"||!call.args)throw Error()
+    if(call?.name!=="analyze_report"||!call.args)return error("Gemini did not return an analysis plan. Try rephrasing the question.",502)
     const {metric,group,days,documents,rank}=call.args
     return Response.json({
       metric:["revenue","profit","units","margin"].includes(metric)?metric:null,
@@ -46,5 +57,8 @@ export async function POST(request:Request){
       days:[0,7,30,90,-1].includes(days)?days:null,
       documents:documents===true,rank:rank===true
     })
-  }catch{return error("Gemini unavailable.",502)}
+  }catch(e){
+    if(e instanceof Error && e.name==="TimeoutError")return error("Gemini timed out after 25 seconds. Retry the question.",504)
+    return error("Could not reach Gemini or read its response. Check the Next.js server connection.",502)
+  }
 }
