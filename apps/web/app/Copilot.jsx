@@ -164,7 +164,7 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate}){
           disabled={pending} value={input} maxLength={500} onChange={e=>setInput(e.target.value)}
           onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();form.current.requestSubmit()}}}/>
         <Voice workspace={workspace} limit={500} pending={pending} onQuestion={(text,token)=>submit(null,text,token)}
-          turn={turns[0]?.voiceTurn} reply={spokenSummary(turns[0])}>
+          turn={current===turns[0]?current?.voiceTurn:undefined} reply={spokenSummary(current)}>
           <button className={styles.send} disabled={pending||!input.trim()}>{pending?"Working…":"Ask"}<ArrowUp/></button>
         </Voice>
       </form>
