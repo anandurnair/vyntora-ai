@@ -93,3 +93,19 @@ Select a report in Overview, then choose Simulation. It uses the whole report, r
 - In a signed-in workspace, Explain with Gemini sends aggregate amounts and assumptions to the same authorized server route as the planner. This optional action shares financial totals with Google. Check any advice against the calculated figures. Calculations and prompt parsing run locally even when Gemini is unavailable.
 
 Run node app/simulation.test.mjs from apps/web for financial checks. Use node planner.test.mjs on Node 24 for mocked AI route tests.
+
+### Multilingual scenarios
+
+Simulation detects English, Malayalam, Manglish (Malayalam in Latin letters), Hindi and Tamil. Use Response language to choose the summary and optional Gemini explanation language. The rest of the interface remains in English.
+
+Try these equivalent scenarios in Simulation or Copilot.
+
+- Increase prices by 10% and reduce volume by 5%
+- വില 10% കൂട്ടിയാൽ വിൽപ്പന 5% കുറഞ്ഞാൽ
+- Price 10% koottiyal sales 5% kurayum
+- कीमत 10% बढ़ाएं और बिक्री 5% घटाएं
+- விலையை 10% அதிகரித்து விற்பனையை 5% குறைத்தால்
+
+In a signed-in workspace enable Gemini planner to send only the question to the model for structured scenario interpretation. Without Gemini, the local parser covers common phrases with explicit whole percentages. When a model response conflicts with recognized values, Vyntora can use local interpretation instead. Verify the displayed assumptions, especially for ambiguous requests. The financial calculations run locally. Explain with Gemini is a separate opt-in action sharing aggregate results and assumptions.
+
+Run node app/languages.test.mjs in apps/web for multilingual scenarios and node planner.test.mjs on Node 24 for simulated Gemini calls.

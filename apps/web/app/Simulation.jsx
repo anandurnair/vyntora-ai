@@ -8,13 +8,8 @@ import {
   Trash2,
   SlidersHorizontal,
 } from "lucide-react";
-import {
-  baseline,
-  controls,
-  defaults,
-  interpret,
-  simulate,
-} from "./simulation.mjs";
+import { baseline, controls, defaults, simulate } from "./simulation.mjs";
+import { languages, localScenario, detect } from "./languages.mjs";
 import { db } from "./Workspace";
 import s from "./Simulation.module.css";
 
@@ -42,6 +37,10 @@ const examples = [
 ];
 export default function Simulation({ data, file, workspace, state, update }) {
   const { params, expenses, saved } = state || initial;
+  const [useAI, setAI] = useState(false);
+  const language = state?.language || "en";
+  const [choice, choose] = useState("auto");
+  const labels = languages[language];
   const [question, setQuestion] = useState("");
   const [notice, setNotice] = useState("");
   const [pending, wait] = useState(false);
@@ -63,29 +62,60 @@ export default function Simulation({ data, file, workspace, state, update }) {
   const low = Math.min(0, ...vals),
     high = Math.max(1, ...vals);
   const pos = (v) => (100 * (v - low)) / (high - low);
-  function change(next, amount = expenses) {
+  function change(next, amount = expenses, lang = language, source = "") {
     generation.current++;
     setAnswer("");
     wait(false);
     setNotice("");
-    update({ params: next, expenses: amount, saved });
+    update({ params: next, expenses: amount, saved, language: lang, source });
   }
-  function apply(q) {
-    const values = interpret(q);
+  async function apply(q) {
+    const id = ++generation.current;
+    let values,
+      lang = detect(q),
+      source = "Local analysis";
+    setNotice("");
+    if (useAI && workspace) {
+      wait(true);
+      try {
+        const {
+          data: { session },
+        } = await db.auth.getSession();
+        if (!session) throw Error("Sign in first.");
+        const res = await fetch("/planner", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + session.access_token,
+          },
+          body: JSON.stringify({ kind: "scenario", question: q }),
+        });
+        const result = await res.json();
+        if (!res.ok) throw Error(result.error);
+        values = result.scenario.params;
+        lang = result.scenario.language;
+        source = "Gemini planner · " + result.model;
+      } catch (e) {
+        source = e.message + " Using local analysis.";
+      } finally {
+        if (id === generation.current) wait(false);
+      }
+    }
+    if (id !== generation.current) return;
+    values = values || localScenario(q);
     if (!values) {
-      setNotice("Try a whole percentage for each change, separated by ‘and’.");
+      setNotice("No changes applied. " + languages[lang][4]);
       return;
     }
-    change(values);
+    change(values, expenses, choice === "auto" ? lang : choice, source);
     setQuestion("");
-    setNotice("Applied as a new scenario. Check the sliders before comparing.");
   }
   function keep() {
     if (saved.some((x) => JSON.stringify(x) === JSON.stringify(params))) {
       setNotice("Already in your comparison.");
       return;
     }
-    update({ params, expenses, saved: [...saved, params] });
+    update({ ...state, params, expenses, saved: [...saved, params] });
     setNotice("Added to the comparison below.");
   }
   async function explain() {
@@ -114,7 +144,7 @@ export default function Simulation({ data, file, workspace, state, update }) {
           "Content-Type": "application/json",
           Authorization: "Bearer " + session.access_token,
         },
-        body: JSON.stringify({ kind: "simulation", question }),
+        body: JSON.stringify({ kind: "simulation", question, language }),
       });
       const output = await res.json();
       if (id === generation.current)
@@ -161,6 +191,41 @@ export default function Simulation({ data, file, workspace, state, update }) {
         </div>
       </section>
       <article className={s.ask}>
+        <div className={s.languages}>
+          <label>
+            Response language
+            <select
+              value={choice}
+              onChange={(e) => {
+                choose(e.target.value);
+                if (e.target.value !== "auto")
+                  change(params, expenses, e.target.value);
+              }}
+            >
+              <option value="auto">Detect from question</option>
+              {Object.entries(languages).map(([code, words]) => (
+                <option key={code} value={code}>
+                  {code === "manglish" ? "Manglish" : words[0]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {workspace && (
+            <button
+              type="button"
+              className="secondary"
+              aria-pressed={useAI}
+              onClick={() => setAI(!useAI)}
+            >
+              <Sparkles />
+              Gemini planner {useAI ? "on" : "off"}
+            </button>
+          )}
+        </div>
+        <p>
+          English · മലയാളം · Manglish · हिन्दी · தமிழ்{" "}
+          {useAI && "· Apply sends your question to Gemini."}
+        </p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -170,21 +235,41 @@ export default function Simulation({ data, file, workspace, state, update }) {
           <input
             aria-label="What-if question"
             maxLength={300}
+            disabled={pending}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="What if prices rise by 15% and sales volume drops by 5%?"
           />
-          <button disabled={!question.trim()}>
-            Apply <ArrowRight />
+          <button disabled={!question.trim() || pending}>
+            {pending ? "Working…" : "Apply"} <ArrowRight />
           </button>
         </form>
         <div className={s.buttons}>
           {examples.map((q) => (
-            <button className="secondary" key={q} onClick={() => apply(q)}>
+            <button
+              className="secondary"
+              key={q}
+              disabled={pending}
+              onClick={() => apply(q)}
+            >
               {q}
             </button>
           ))}
         </div>
+        {after.safe && (
+          <div className={s.reply} role="status">
+            {state?.source && (
+              <small>
+                {state.source} · {labels[4]}
+              </small>
+            )}
+            <div lang={language === "manglish" ? "ml-Latn" : language}>
+              {labels[1]} <b>{money(after.revenue)}</b> · {labels[2]}{" "}
+              <b>{money(after.gross)}</b> · {labels[3]}{" "}
+              <b>{display("margin", after.margin)}</b>
+            </div>
+          </div>
+        )}
         {notice && <p role="status">{notice}</p>}
       </article>
       <div className={s.grid}>
@@ -382,6 +467,7 @@ export default function Simulation({ data, file, workspace, state, update }) {
                     aria-label={"Remove scenario " + (i + 1)}
                     onClick={() => {
                       update({
+                        ...state,
                         params,
                         expenses,
                         saved: saved.filter((_, j) => i !== j),

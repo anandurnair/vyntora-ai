@@ -88,3 +88,20 @@ global.fetch=async(url,options)=>{
 const simulation=await POST(new Request("http://localhost/planner",{method:"POST",headers:{authorization:"Bearer test"},body:JSON.stringify({kind:"simulation",question:"Scenario totals"})}))
 assert.equal((await simulation.json()).explanation,"Check purchase costs.")
 console.log("Simulation explanation passed")
+
+const multilingual = (kind,question) => POST(new Request("http://localhost/planner",{method:"POST",headers:{authorization:"Bearer test"},body:JSON.stringify({kind,question,language:"ml"})}))
+global.fetch=async(url,options)=>{
+  if(String(url).includes("supabase.co"))return Response.json({id:"tester"})
+  const payload=JSON.parse(options.body)
+  if(payload.systemInstruction){
+    assert.match(payload.systemInstruction.parts[0].text,/Malayalam/)
+    return Response.json({candidates:[{content:{parts:[{text:"ലാഭം കൂടുന്നു"}]}}]})
+  }
+  assert.ok(payload.tools[0].functionDeclarations.some(d=>d.name==="simulate_changes"))
+  const functionCall={name:"simulate_changes",args:{language:"ml",price:10}}
+  return Response.json({candidates:[{content:{parts:[{functionCall}]}}]})
+}
+assert.equal((await (await multilingual("scenario","വില 10% കൂട്ടിയാൽ")).json()).scenario.params.price,10)
+assert.equal((await multilingual("scenario","വില 20% കൂട്ടിയാൽ")).status,422)
+assert.equal((await (await multilingual("simulation","scenario")).json()).explanation,"ലാഭം കൂടുന്നു")
+console.log("Multilingual tool checks passed")

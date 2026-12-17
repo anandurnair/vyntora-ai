@@ -602,9 +602,9 @@ function Dashboard({ account }: { account: Account }) {
             busy ? <p role="status">Loading report…</p> :
               <Copilot key={batch || file || "demo"} data={data}
                 workspace={space?.id} batch={batch} file={file} light={light}
-                onSimulate={(params)=>{
+                onSimulate={(params,language,source)=>{
                   const previous=scenarioState?.data===data?scenarioState.value:null
-                  saveScenarios({data,value:{expenses:"",saved:[],...previous,params}})
+                  saveScenarios({data,value:{expenses:"",saved:[],...previous,params,language,source}})
                   go(6)
                   window.scrollTo(0,0)
                 }} />

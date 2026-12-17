@@ -1,3 +1,4 @@
+import {languages,validatePlan} from "../languages.mjs"
 import {createClient} from "@supabase/supabase-js"
 
 // Cache only the model mapping on this server, never requests or credentials.
@@ -22,6 +23,20 @@ export async function POST(request:Request){
   if(typeof body?.question!=="string"||!body.question.trim()||body.question.length>500)
     return error("Invalid question.",400)
   const simulation=body.kind==="simulation"
+  const onlyScenario=body.kind==="scenario"
+  const language=typeof body.language==="string"&&Object.hasOwn(languages,body.language)?body.language:"en"
+  const scenarioTool={
+    name:"simulate_changes",
+    description:"For hypothetical changes or target gross margins only. Interpret English, Malayalam, Manglish (Romanized Malayalam), Tamil or Hindi. Return input language and ONLY explicitly requested whole percentages. Decreases are negative. No implied changes. For ambiguous, unsupported, or incomplete scenarios return language alone.",
+    parameters:{type:"OBJECT",required:["language"],properties:{
+      language:{type:"STRING",enum:Object.keys(languages)},
+      price:{type:"INTEGER",description:"Selling price change in percent"},
+      volume:{type:"INTEGER",description:"Sales volume change in percent"},
+      cost:{type:"INTEGER",description:"Variable cost per unit change in percent"},
+      overhead:{type:"INTEGER",description:"Fixed operating expense change in percent"},
+      target:{type:"INTEGER",description:"Desired gross margin percent, 0 to 99"}
+    }}
+  }
   const parameters={
     type:"OBJECT",properties:{
       metric:{type:"STRING",enum:["profit","revenue","units","margin","none"]},
@@ -30,6 +45,7 @@ export async function POST(request:Request){
       documents:{type:"BOOLEAN"},rank:{type:"BOOLEAN"}
     },required:["metric","documents"]
   }
+  const tools=onlyScenario?[scenarioTool]:[scenarioTool,{name:"analyze_report",description:"For historical sales or document questions. Use none for document-only requests.",parameters}]
   const configured=model
   if(replacement?.configured===configured && replacement.expires>Date.now()){
     model=replacement.name
@@ -43,11 +59,11 @@ export async function POST(request:Request){
       body:JSON.stringify({
         contents:[{role:"user",parts:[{text:body.question}]}],
         ...(simulation?{
-          systemInstruction:{parts:[{text:"Explain this hypothetical business scenario in under 90 words. Use only the provided figures in INR. Distinguish gross profit from operating profit. Mention one risk and one specific next step. No markdown. No forecasts."}]},
+          systemInstruction:{parts:[{text:"Respond entirely in "+languages[language][0]+". Explain this hypothetical business scenario in under 90 words. Use only the provided figures in INR. Distinguish gross profit from operating profit. Mention one risk and one specific next step. No markdown. No forecasts."}]},
           generationConfig:{temperature:0.2}
         }:{
-        tools:[{functionDeclarations:[{name:"analyze_report",description:"Choose a supported sales metric and optional document retrieval. Use none when no sales metric applies. Set documents for policies, contracts or targets.",parameters}]}],
-        toolConfig:{functionCallingConfig:{mode:"ANY",allowedFunctionNames:["analyze_report"]}}})
+        tools:[{functionDeclarations:tools}],
+        toolConfig:{functionCallingConfig:{mode:"ANY",allowedFunctionNames:tools.map(t=>t.name)}}})
       })
     })
     const started=Date.now()
@@ -112,6 +128,12 @@ export async function POST(request:Request){
       return Response.json({model,explanation:explanation.slice(0,1500)})
     }
     const call=result.candidates?.[0]?.content?.parts?.find((p:any)=>p.functionCall)?.functionCall
+    if(call?.name==="simulate_changes"&&call.args){
+      const scenario=validatePlan(call.args,body.question)
+      if(!scenario)return error("Please specify the direction and whole percentage of each change.",422)
+      return Response.json({model,scenario})
+    }
+    if(onlyScenario)return error("No valid scenario returned.",422)
     if(call?.name!=="analyze_report"||!call.args)return error("Gemini did not return an analysis plan. Try rephrasing the question.",502)
     const {metric,group,days,documents,rank}=call.args
     return Response.json({

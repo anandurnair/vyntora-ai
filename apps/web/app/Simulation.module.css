@@ -200,6 +200,49 @@
     font-size: 17px;
   }
 }
-.root button { overflow-wrap: normal; }
-.ask form button { flex-shrink: 0; }
-.bar i {display:block}
+.root button {
+  overflow-wrap: normal;
+}
+.ask form button {
+  flex-shrink: 0;
+}
+.bar i {
+  display: block;
+}
+.languages,
+.languages label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.languages {
+  justify-content: space-between;
+}
+.languages label {
+  color: var(--text);
+  font-weight: 550;
+  font-size: 13px;
+}
+.languages select {
+  color: var(--ink);
+  background: var(--soft);
+  border-color: var(--line);
+  padding: 0 10px;
+}
+.languages button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--brand);
+  border-color: var(--brand);
+}
+.reply {
+  margin-top: 15px;
+  border-radius: 10px;
+  padding: 12px 16px;
+  background: var(--tint);
+  line-height: 1.9;
+}
+.reply small {
+  color: var(--text);
+  display: block;
+}

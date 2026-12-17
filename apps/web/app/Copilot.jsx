@@ -2,7 +2,7 @@
 import {useEffect, useRef, useState} from "react"
 import {Sparkles, ArrowUp, Trash2, X} from "lucide-react"
 import {db} from "./Workspace"
-import {interpret} from "./simulation.mjs"
+import {detect,localScenario,wantsScenario} from "./languages.mjs"
 import {plan, analyze, formatValue} from "./insights.mjs"
 import styles from "./Copilot.module.css"
 
@@ -88,12 +88,7 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate}){
     event.preventDefault()
     const question=input.trim()
     if(!question||pending)return
-    if(question.includes("%") && /what if|simulate|increase|raise|cut|decrease|target|achieve|drop|reduce/i.test(question)){
-      const params=interpret(question)
-      if(!params){setNotice("Use a whole percentage for each change, or use the Simulation sliders.");return}
-      onSimulate(params)
-      return
-    }
+    const hypothetical=wantsScenario(question)
     setPending(true);setNotice("")
     const warnings=[]
     try{
@@ -102,9 +97,19 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate}){
         try{
           const {data:{session}}=await db.auth.getSession()
           if(!session)throw Error("Sign in again.")
-          suggestion=await post("/planner",{question},{Authorization:"Bearer "+session.access_token})
+          suggestion=await post("/planner",{question,kind:hypothetical?"scenario":"analysis"},{Authorization:"Bearer "+session.access_token})
           engine="Gemini planner · "+suggestion.model
+          if(suggestion.scenario){
+            onSimulate(suggestion.scenario.params,suggestion.scenario.language,engine)
+            return
+          }
         }catch(e){warnings.push(e.message+" Using local analysis.")}
+      }
+      if(hypothetical){
+        const params=localScenario(question)
+        if(!params){setNotice("Please specify each percentage change or use Simulation.");return}
+        onSimulate(params,detect(question),warnings.join(" ")||"Local analysis")
+        return
       }
       const params=plan(question,turns[0]?.params,suggestion)
       if(docs)params.docs=true
