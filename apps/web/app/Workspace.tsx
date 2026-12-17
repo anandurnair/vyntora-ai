@@ -218,7 +218,7 @@ export function Accounts({
         if (result.error) throw result.error;
         if (!result.data.session) {
           route("login", true);
-          notify("Check your email to confirm your account, then sign in.");
+          notify("Already registered? Sign in with your original password or use Forgot password. New here? Check your inbox for a confirmation link.");
         }
       } else if (mode === "create" || !space) {
         const name = value("business");
