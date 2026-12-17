@@ -2,6 +2,7 @@
 import {useEffect, useRef, useState} from "react"
 import {Sparkles, ArrowUp, Trash2, X} from "lucide-react"
 import {db} from "./Workspace"
+import {interpret} from "./simulation.mjs"
 import {plan, analyze, formatValue} from "./insights.mjs"
 import styles from "./Copilot.module.css"
 
@@ -60,7 +61,7 @@ function Chart({report,light}){
   </div>
 }
 
-export default function Copilot({data,workspace,batch,file,light}){
+export default function Copilot({data,workspace,batch,file,light,onSimulate}){
   const [turns,setTurns]=useState([]),[input,setInput]=useState(""),[pending,setPending]=useState(false)
   const [notice,setNotice]=useState(""),[gemini,enable]=useState(false),[docs,toggle]=useState(false)
   const confirm=useRef(null),form=useRef(null)
@@ -87,6 +88,12 @@ export default function Copilot({data,workspace,batch,file,light}){
     event.preventDefault()
     const question=input.trim()
     if(!question||pending)return
+    if(question.includes("%") && /what if|simulate|increase|raise|cut|decrease|target|achieve|drop|reduce/i.test(question)){
+      const params=interpret(question)
+      if(!params){setNotice("Use a whole percentage for each change, or use the Simulation sliders.");return}
+      onSimulate(params)
+      return
+    }
     setPending(true);setNotice("")
     const warnings=[]
     try{

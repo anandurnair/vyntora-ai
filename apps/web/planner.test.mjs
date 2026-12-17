@@ -77,3 +77,14 @@ for(const [initial,retryAfter,next,expectedCalls] of [[503,'0',200,2],[503,'0',5
   if(next===200)assert.equal((await result.json()).metric,'profit')
 }
 console.log('Transient recovery, retry limit, backoff and quota tests passed')
+
+global.fetch=async(url,options)=>{
+  if(String(url).includes("supabase.co"))return Response.json({id:"tester"})
+  const payload=JSON.parse(options.body)
+  assert.ok(payload.systemInstruction)
+  assert.equal(payload.tools,undefined)
+  return Response.json({candidates:[{content:{parts:[{text:"Check purchase costs."}]}}]})
+}
+const simulation=await POST(new Request("http://localhost/planner",{method:"POST",headers:{authorization:"Bearer test"},body:JSON.stringify({kind:"simulation",question:"Scenario totals"})}))
+assert.equal((await simulation.json()).explanation,"Check purchase costs.")
+console.log("Simulation explanation passed")

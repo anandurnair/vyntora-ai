@@ -1,7 +1,8 @@
 "use client";
 import Knowledge from "./Knowledge";
 import Copilot from "./Copilot";
-import { BookOpen, Sparkles } from "lucide-react";
+import Simulation from "./Simulation";
+import { BookOpen, Sparkles, SlidersHorizontal } from "lucide-react";
 import Picker from "./Picker";
 import { useEffect, useState, useRef } from "react";
 import {
@@ -162,6 +163,7 @@ const sections = [
   "Categories",
   "Knowledge",
   "Copilot",
+  "Simulation",
 ];
 const itemIcons: Record<string, typeof Package> = {
   "Arc headphones": Headphones,
@@ -212,6 +214,7 @@ export default function Page() {
 function Dashboard({ account }: { account: Account }) {
   const space = account.space,
     viewer = space?.role === "viewer";
+  const [scenarioState,saveScenarios] = useState<any>(null);
   const [batch, setBatch] = useState("");
   const [light, setLight] = useState(true);
   const colors = light ? lightColors : darkColors;
@@ -490,7 +493,7 @@ function Dashboard({ account }: { account: Account }) {
         </div>
       </div>
       <h3>Analytics</h3>
-      {[LayoutDashboard, ChartSpline, Package, ChartPie, BookOpen, Sparkles].map(
+      {[LayoutDashboard, ChartSpline, Package, ChartPie, BookOpen, Sparkles, SlidersHorizontal].map(
         (Icon, i) => (
           <button
             key={i}
@@ -589,10 +592,22 @@ function Dashboard({ account }: { account: Account }) {
           </button>
         </header>
         <main>
-          {view === 5 ? (
+          {view === 6 ? (
+            busy ? <p role="status">Loading report…</p> : !data.length ?
+              <article className="empty"><h2>Import sales to simulate changes</h2><p>Use Import sales in the sidebar to add a report.</p></article> :
+              <Simulation data={data} file={file} workspace={space?.id}
+                state={scenarioState?.data===data?scenarioState.value:null}
+                update={(value)=>saveScenarios({data,value})}/>
+          ) : view === 5 ? (
             busy ? <p role="status">Loading report…</p> :
               <Copilot key={batch || file || "demo"} data={data}
-                workspace={space?.id} batch={batch} file={file} light={light} />
+                workspace={space?.id} batch={batch} file={file} light={light}
+                onSimulate={(params)=>{
+                  const previous=scenarioState?.data===data?scenarioState.value:null
+                  saveScenarios({data,value:{expenses:"",saved:[],...previous,params}})
+                  go(6)
+                  window.scrollTo(0,0)
+                }} />
           ) : view === 4 ? (
             <Knowledge account={account} />
           ) : (

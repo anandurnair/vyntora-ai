@@ -81,3 +81,15 @@ Apply the copilot_history migration once after the earlier migrations (already a
 In apps/web/.env.local configure server-only GEMINI_API_KEY, VYNTORA_GEMINI_MODEL (a Gemini model supporting function calling) and VYNTORA_PLANNER_USERS (comma-separated Supabase Auth UUIDs). Restart Next.js. Leave these unset to disable external planning. Never use NEXT_PUBLIC for the Gemini key. Sign in with an allowed account and select Gemini planner. Only the submitted question is sent to Google, so avoid sensitive details. The server validates a single analyze_report call against supported metrics, periods and groupings. The browser executes the calculation and falls back to local rules on failure. Configure request limits and provider quotas before exposing this endpoint publicly.
 
 From apps/web run `node app/insights.test.mjs` and `npm run build`. With both servers running, test the demo prompts, check chart figures against Overview, switch reports and confirm private history with two accounts. Verify citations after deleting a source.
+
+## Module 4 — Business simulation
+
+Select a report in Overview, then choose Simulation. It uses the whole report, regardless of dashboard date and category filters. Try “What if prices rise 10% and volume drops 5%?” in Copilot or Simulation. The local parser recognizes simple whole percentages for selling price, sales volume, unit cost, operating expenses and target gross margin. Separate changes with “and”. Each prompt starts from baseline, so check the displayed assumptions before comparing.
+
+- Selling price and volume multiply revenue. Unit cost and volume multiply cost of goods. Aggregate totals round to paise. Fractional volume represents expected units at a constant product mix.
+- Operating expenses are optional fixed costs for the full period in INR. Gross profit excludes these expenses. Enter zero explicitly if there are none. Break-even units round up using the average contribution per projected unit and require positive contribution.
+- The gross margin target assumes unchanged projected volume and cost. Required revenue equals projected cost of goods divided by one minus the target margin fraction. Volume alone cannot increase margin at an unchanged mix.
+- Compare up to three sets of assumptions in memory. They share the same base expenses and reset on report change or reload. No writes to sales records or schema changes.
+- In a signed-in workspace, Explain with Gemini sends aggregate amounts and assumptions to the same authorized server route as the planner. This optional action shares financial totals with Google. Check any advice against the calculated figures. Calculations and prompt parsing run locally even when Gemini is unavailable.
+
+Run node app/simulation.test.mjs from apps/web for financial checks. Use node planner.test.mjs on Node 24 for mocked AI route tests.

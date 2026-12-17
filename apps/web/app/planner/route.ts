@@ -21,6 +21,7 @@ export async function POST(request:Request){
   const body=await request.json().catch(()=>null)
   if(typeof body?.question!=="string"||!body.question.trim()||body.question.length>500)
     return error("Invalid question.",400)
+  const simulation=body.kind==="simulation"
   const parameters={
     type:"OBJECT",properties:{
       metric:{type:"STRING",enum:["profit","revenue","units","margin","none"]},
@@ -41,8 +42,12 @@ export async function POST(request:Request){
       cache:"no-store",signal:AbortSignal.timeout(40000),
       body:JSON.stringify({
         contents:[{role:"user",parts:[{text:body.question}]}],
+        ...(simulation?{
+          systemInstruction:{parts:[{text:"Explain this hypothetical business scenario in under 90 words. Use only the provided figures in INR. Distinguish gross profit from operating profit. Mention one risk and one specific next step. No markdown. No forecasts."}]},
+          generationConfig:{temperature:0.2}
+        }:{
         tools:[{functionDeclarations:[{name:"analyze_report",description:"Choose a supported sales metric and optional document retrieval. Use none when no sales metric applies. Set documents for policies, contracts or targets.",parameters}]}],
-        toolConfig:{functionCallingConfig:{mode:"ANY",allowedFunctionNames:["analyze_report"]}}
+        toolConfig:{functionCallingConfig:{mode:"ANY",allowedFunctionNames:["analyze_report"]}}})
       })
     })
     const started=Date.now()
@@ -100,7 +105,13 @@ export async function POST(request:Request){
       if(res.status===400)return error("Gemini rejected the request (400). Check model support for function calling and regional availability.",502)
       return error("Gemini returned HTTP "+res.status+". Try again later.",502)
     }
-    const call=(await res.json()).candidates?.[0]?.content?.parts?.find((p:any)=>p.functionCall)?.functionCall
+    const result=await res.json()
+    if(simulation){
+      const explanation=result.candidates?.[0]?.content?.parts?.filter((p:any)=>!p.thought&&typeof p.text==="string").map((p:any)=>p.text).join(" ").trim()
+      if(!explanation)return error("Gemini returned no explanation.",502)
+      return Response.json({model,explanation:explanation.slice(0,1500)})
+    }
+    const call=result.candidates?.[0]?.content?.parts?.find((p:any)=>p.functionCall)?.functionCall
     if(call?.name!=="analyze_report"||!call.args)return error("Gemini did not return an analysis plan. Try rephrasing the question.",502)
     const {metric,group,days,documents,rank}=call.args
     return Response.json({
