@@ -1,0 +1,3 @@
+Invoice,Item Name,Order Date,Qty,Unit Cost,Department,Rate
+INV-001,Arc,05/01/2026,3,50,Audio,90
+INV-002,Orbit,06/01/2026,2,60,Wearables,120

@@ -60,16 +60,62 @@ async def limit_processing(request: Request, call_next):
 columns = ["date", "product", "category", "units", "price", "cost"]
 
 
-def parse(text):
-    reader = csv.reader(io.StringIO(text.lstrip("\ufeff")), strict=True)
+aliases = [
+    {"date", "orderdate", "invoicedate", "saledate", "transactiondate", "createdat"},
+    {"product", "item", "productname", "itemname", "lineitemname", "sku"},
+    {"category", "productcategory", "department", "producttype", "itemgroup"},
+    {"units", "qty", "quantity", "unitssold", "lineitemquantity"},
+    {"price", "unitprice", "sellingprice", "rate", "lineitemprice", "salesprice"},
+    {"cost", "unitcost", "purchaseprice", "costperitem", "costprice"},
+]
+
+
+def parse(text, mapping=None, preview=False):
+    text = text.lstrip("\ufeff")
+    first = text.partition("\n")[0]
+    separator = max((",", "\t", ";"), key=first.count)
+    reader = csv.reader(io.StringIO(text, newline=""), delimiter=separator, strict=True)
     rows = []
     try:
-        if next(reader, []) != columns:
+        header = next(reader, [])
+        if not 6 <= len(header) <= 64 or any(len(h)>160 for h in header):
+            raise HTTPException(422, "Provide 6 to 64 columns with a header row.")
+        if preview:
+            sample = next((row for row in reader if row), None)
+            if not sample or len(sample) != len(header):
+                raise HTTPException(422, "Check the first sales row against the headers.")
+            keys = [re.sub("[^a-z0-9]", "", h.lower()) for h in header]
+            suggestions = []
+            for names in aliases:
+                matches = [i for i, k in enumerate(keys) if k in names]
+                suggestions.append(matches[0] if len(matches)==1 else -1)
+            return dict(header=header, sample=[v[:80] for v in sample], mapping=suggestions)
+        if mapping is not None:
+            order = "iso"
+            if mapping.startswith(("dmy:", "mdy:")):
+                order, mapping = mapping.split(":", 1)
+            if not re.fullmatch(r"[0-9]{1,2}(,[0-9]{1,2}){5}", mapping):
+                raise HTTPException(422, "Choose six source columns.")
+            indices = list(map(int, mapping.split(",")))
+            if len(set(indices)) != 6 or max(indices) >= len(header):
+                raise HTTPException(422, "Choose a different source column for each field.")
+        elif header != columns:
             raise HTTPException(422, "Expected columns in order: " + ", ".join(columns))
         for row in reader:
             if not row:
                 continue
+            if len(row) != len(header):
+                raise HTTPException(422, f"Column count differs from the header near line {reader.line_num}.")
+            if mapping is not None:
+                row = [row[i] for i in indices]
             day, product, category, units, price, cost = map(str.strip, row)
+            if mapping is not None:
+                if order != "iso" and re.fullmatch(r"\d{1,2}[/.-]\d{1,2}[/.-]\d{4}", day):
+                    fmt = "%d/%m/%Y" if order == "dmy" else "%m/%d/%Y"
+                    day = datetime.strptime(re.sub(r"[.-]", "/", day), fmt).date().isoformat()
+                if re.fullmatch(r"\d{4}-\d{2}-\d{2}[T ].+", day):
+                    day = datetime.fromisoformat(day).date().isoformat()
+                price, cost = (v.removeprefix("₹").strip() for v in (price, cost))
             valid = (date.fromisoformat(day).isoformat() == day and
                      all(0 < len(s) <= 60 for s in (product, category)) and
                      re.fullmatch(r"[1-9][0-9]{0,4}", units) and
@@ -94,7 +140,7 @@ async def bounded_body(request, limit):
     return bytes(data)
 
 
-def excel(data):
+def excel(data, mapping=None, preview=False):
     stream = io.BytesIO(data)
     with ZipFile(stream) as package:
         files = package.infolist()
@@ -110,8 +156,8 @@ def excel(data):
         output = io.StringIO()
         writer = csv.writer(output)
         for i, row in enumerate(sheet.rows, 1):
-            if i > 10001 or len(row) > 6:
-                raise HTTPException(422, "Expected six columns and up to 10,000 sales.")
+            if i > 10001 or len(row) > 64:
+                raise HTTPException(422, "Expected up to 64 columns and up to 10,000 sales.")
             values = []
             for cell in row:
                 if cell.data_type in ("f", "e"):
@@ -122,28 +168,34 @@ def excel(data):
                 writer.writerow(values)
             if output.tell() > 4000000:
                 raise HTTPException(422, "Worksheet exceeds text limit.")
-        return parse(output.getvalue())
+        return parse(output.getvalue(), mapping, preview)
     finally:
         book.close()
 
 
-def decode_sales(data):
+def decode_sales(data, mapping=None, preview=False):
     if data.startswith(b"PK"):
         try:
-            return excel(data)
+            return excel(data, mapping, preview)
         except HTTPException:
             raise
         except Exception as exc:
             raise HTTPException(422, "Cannot read workbook. Save as XLSX without encryption.") from exc
     try:
-        return parse(data.decode())
+        return parse(data.decode(), mapping, preview)
     except UnicodeError:
         raise HTTPException(422, "Save as UTF-8 CSV or XLSX.")
 
 
+@app.post("/api/import/preview")
+async def preview_sales(request: Request):
+    return await run_in_threadpool(decode_sales, await bounded_body(request, 1000000), None, True)
+
+
 @app.post("/api/import")
 async def upload(request: Request):
-    return await run_in_threadpool(decode_sales, await bounded_body(request, 1000000))
+    return await run_in_threadpool(decode_sales, await bounded_body(request, 1000000),
+                                   request.headers.get("x-sales-columns"))
 
 
 def summarize(body):

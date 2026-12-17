@@ -1,4 +1,5 @@
 "use client";
+import ImportSales from "./ImportSales";
 import Knowledge from "./Knowledge";
 import Copilot from "./Copilot";
 import Simulation from "./Simulation";
@@ -10,7 +11,7 @@ import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
-  FileSpreadsheet,
+
   Moon,
   Upload,
   Layers,
@@ -214,7 +215,7 @@ function Dashboard({ account }: { account: Account }) {
     [err, error] = useState(""),
     [file, label] = useState(""),
     [busy, wait] = useState(true);
-  const [selected, pick] = useState<File>();
+  const [importKey, resetImport] = useState(0);
   const [sort, order] = useState({ column: 2, dir: -1 });
   const request = useRef<AbortController | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -239,7 +240,7 @@ function Dashboard({ account }: { account: Account }) {
       throw Error("Sales analysis failed. Check the API and retry.");
     return response.json();
   }
-  async function load(f?: File, requested?: string) {
+  async function load(f?: File, requested?: string, mapping?: string) {
     request.current?.abort();
     const task = new AbortController();
     request.current = task;
@@ -285,7 +286,7 @@ function Dashboard({ account }: { account: Account }) {
       if(!f)return;
       const res = await workspaceFetch("/api/import", {
         signal: task.signal,
-        method: "POST", body: f,
+        method: "POST", body: f, headers: mapping ? {"x-sales-columns":mapping} : {},
       });
       if (!res.ok)
         throw Error(
@@ -312,7 +313,7 @@ function Dashboard({ account }: { account: Account }) {
       choose("");
       period(f ? 0 : 30);
       dialog.current?.close();
-      pick(undefined);
+      resetImport(k=>k+1);
     } catch (e) {
       if (!task.signal.aborted)
         error(e instanceof Error ? e.message : "Failed to load data");
@@ -556,7 +557,7 @@ function Dashboard({ account }: { account: Account }) {
         <main>
           {account.panel ? account.panel : view===7 ? <DataPage workspace={space.id} active={batch} file={file} total={data.length} filtered={rows.length}
             filter={[cat,days?"Last "+days+" days":""].filter(Boolean).join(" · ")} viewer={viewer} busy={busy}
-            error={dialog.current?.open?"":err} open={()=>{error("");pick(undefined);dialog.current?.showModal()}}
+            error={dialog.current?.open?"":err} open={()=>{error("");resetImport(k=>k+1);dialog.current?.showModal()}}
             load={id=>load(undefined,id)} download={exportData} overview={()=>{go(0);order({column:2,dir:-1});window.scrollTo(0,0)}}/>
           : (view===5 || view===6) && busy ? <div className="loadingReport" role="status">Loading report…<i/><i/></div>
           : (view===5||view===6)&&err&&!data.length ? <article className="empty" role="alert"><h2>Report unavailable</h2><button onClick={()=>load()}>Retry</button></article>
@@ -881,75 +882,14 @@ function Dashboard({ account }: { account: Account }) {
             }}
             onClose={() => {
               request.current?.abort();
-              pick(undefined);
+              resetImport(k=>k+1);
               error("");
-              dialog.current?.querySelector("form")?.reset();
+
             }}
           >
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (selected && !busy) load(selected);
-              }}
-            >
-              <section>
-                <h2 id="import-title">Import sales</h2>
-                <button
-                  type="button"
-                  className="close"
-                  aria-label="Close import"
-                  disabled={busy && !!space}
-                  onClick={() => dialog.current?.close()}
-                >
-                  <X />
-                </button>
-              </section>
-              <p>
-                This report will be visible to everyone in {space.name}.
-              </p>
-              <label className="upload">
-                <FileSpreadsheet />
-                <strong>
-                  {selected?.name || "Choose CSV or Excel (.xlsx)"}
-                </strong>
-                <span>
-                  {selected
-                    ? "Click to change file"
-                    : "One sheet · Values only · Up to 1 MB · 10,000 rows"}
-                </span>
-                <input
-                  aria-label="Sales CSV or Excel"
-                  type="file"
-                  accept=".csv,.xlsx"
-                  disabled={viewer || busy}
-                  onChange={(e) => {
-                    pick(e.target.files?.[0]);
-                    error("");
-                  }}
-                />
-              </label>
-              <a
-                download="sales-template.csv"
-                href="data:text/csv,date,product,category,units,price,cost%0A"
-              >
-                <Download />
-                Download template
-              </a>
-              {err && <p role="alert">{err}</p>}
-              <footer>
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={busy && !!space}
-                  onClick={() => dialog.current?.close()}
-                >
-                  Cancel
-                </button>
-                <button disabled={viewer || busy || !selected}>
-                  {busy ? "Importing…" : "Import sales"}
-                </button>
-              </footer>
-            </form>
+            <ImportSales key={importKey} workspace={space.name} busy={busy} err={err}
+              clear={()=>error("")} close={()=>dialog.current?.close()}
+              save={(file,mapping)=>{if(!viewer&&!busy) void load(file,undefined,mapping)}}/>
           </dialog>
           <dialog ref={help} aria-labelledby="guide-title">
             <section>

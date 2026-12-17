@@ -85,10 +85,10 @@ export default function DataPage({
         <p>
           {viewer
             ? "Only editors and owners can import reports."
-            : "Upload a CSV or Excel file with up to 10,000 rows and 1 MB."}
+            : "Upload a file, paste cells or import a Google Sheets tab."}
         </p>
         <button disabled={viewer || busy} onClick={open}>
-          Choose file
+          Import sales
         </button>
       </article>
       <article className="dataAction">

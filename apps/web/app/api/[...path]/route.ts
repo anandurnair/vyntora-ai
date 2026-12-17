@@ -1,4 +1,4 @@
-const paths = new Set(["import","analytics","knowledge/index","knowledge/query","knowledge/answer"])
+const paths = new Set(["import","import/preview","analytics","knowledge/index","knowledge/query","knowledge/answer"])
 
 export async function POST(request: Request, ctx: {params: Promise<{path:string[]}>}) {
   const path = (await ctx.params).path.join("/")
@@ -25,6 +25,8 @@ export async function POST(request: Request, ctx: {params: Promise<{path:string[
     const upstream = await fetch(new URL("/api/"+path,origin),{
       method:"POST", redirect:"error", cache:"no-store",
       headers:{"content-type":request.headers.get("content-type")||"application/octet-stream",
+        ...(path==="import" && request.headers.has("x-sales-columns")
+          ? {"x-sales-columns":request.headers.get("x-sales-columns")!} : {}),
         ...(key ? {"x-vyntora-key":key} : {})},
       body:request.body, duplex:"half", signal:AbortSignal.timeout(55000)
     } as RequestInit)

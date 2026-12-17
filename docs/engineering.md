@@ -3,7 +3,11 @@
 See the [README](../README.md) for setup. Use synthetic data when testing.
 
 ## Data contract
-POST /api/import accepts raw UTF-8 CSV or single-sheet XLSX with the exact header below. Use values only, with ISO dates or Excel date cells. Maximum 1 MB and 10,000 rows. Use synthetic data only. Signed-in workspace imports are saved in Supabase after validation.
+In Data management, choose Import sales. Upload a UTF-8 CSV, TSV or single-sheet XLSX, paste a range with headers, or supply an already public Google Sheets tab URL. Google access uses the browser without credentials. If the browser or sheet blocks downloads, paste the range instead. Never make confidential data public for importing. Each import saves a separate snapshot. There is no scheduled sync.
+
+Try [mapped sales](mapped-sales.csv), choose Day first and check for ₹510 revenue and ₹240 gross profit. The invoice IDs are ignored. Review sends the entire source to the API, so remove sensitive columns before uploading. Only mapped fields are saved as sales.
+
+POST /api/import/preview suggests positions using header aliases and shows the first row. POST /api/import accepts six distinct zero-based positions in the x-sales-columns header, e.g. `dmy:2,1,5,3,6,4`. Use mdy: for month first or omit the prefix for ISO dates. Without a mapping header the original field order below is required. Use values only, with ISO dates or Excel date cells. Maximum 1 MB and 10,000 rows. Use synthetic data only. Signed-in workspace imports are saved in Supabase after validation.
 
     date,product,category,units,price,cost
     2026-06-01,Arc,Audio,3,100,60
