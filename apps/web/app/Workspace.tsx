@@ -4,13 +4,14 @@ import { useState, useEffect, useRef } from "react";
 import {
   ArrowRight,
   Store,
-  LogIn,
+  Eye,
+  EyeOff,
   LogOut,
   Settings2,
   X,
   Plus,
   History,
-  UserRound,
+  ChevronRight,
 } from "lucide-react";
 import Picker from "./Picker";
 
@@ -20,7 +21,7 @@ export const db = url && key ? createClient(url, key) : null;
 
 type Space = { id: string; name: string; role: string };
 export type Account = {
-  space: Space | null;
+  space: Space;
   profile: string;
   open: () => void;
 };
@@ -37,21 +38,68 @@ export function Accounts({
     [busy, wait] = useState(false),
     [notice, notify] = useState(""),
     [ready, init] = useState(!db);
-  const modal = useRef<HTMLDialogElement>(null);
+  const [visible, reveal] = useState(false);
+  const [failed, fail] = useState(false);
+  const lastUser = useRef("");
+  function route(next: string, replace = false) {
+    const path =
+      next === "home"
+        ? "/"
+        : "/" +
+          (["login", "signup", "forgot", "reset"].includes(next)
+            ? next
+            : "profile");
+    if (location.pathname !== path)
+      window.history[replace ? "replaceState" : "pushState"](null, "", path);
+    change(next);
+    notify("");
+    reveal(false);
+  }
+  useEffect(() => {
+    function read() {
+      const page = location.pathname.slice(1);
+      change(page === "profile" ? "settings" : page || "home");
+      notify("");
+      reveal(false);
+    }
+    read();
+    window.addEventListener("popstate", read);
+    return () => window.removeEventListener("popstate", read);
+  }, []);
+  useEffect(() => {
+    if (!ready || !db) return;
+    if (!user && !["login", "signup", "forgot"].includes(mode))
+      route("login", true);
+    if (
+      user &&
+      mode !== "reset" &&
+      space &&
+      ["login", "signup", "forgot", "create-first"].includes(mode)
+    )
+      route("home", true);
+  }, [ready, user, mode, active]);
   const space = spaces.find((s) => s.id === active) || null;
   function open() {
-    notify("");
-    change(user ? "settings" : "login");
-    modal.current?.showModal();
+    route("settings");
   }
   function switchTo(id: string) {
     if (user) localStorage.setItem("workspace:" + user.id, id);
     select(id);
-    modal.current?.close();
+    route("home", true);
   }
   useEffect(() => {
     if (!db) return;
     const { data } = db.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") route("reset", true);
+      if (lastUser.current !== session?.user.id) {
+        lastUser.current = session?.user.id || "";
+        if (session) {
+          init(false);
+          list([]);
+          select("");
+          setProfile("");
+        }
+      }
       identify(session?.user ?? null);
       if (!session) {
         init(true);
@@ -59,7 +107,7 @@ export function Accounts({
         list([]);
         setProfile("");
       }
-      if (event === "SIGNED_IN" && session) modal.current?.close();
+      if (event === "SIGNED_OUT") route("login", true);
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -69,6 +117,7 @@ export function Accounts({
     let current = true;
     const client = db;
     init(false);
+    fail(false);
     async function refresh() {
       const [members, person] = await Promise.all([
         client
@@ -87,7 +136,7 @@ export function Accounts({
         list([]);
         select("");
         notify("Workspace unavailable. Refresh to retry.");
-        modal.current?.showModal();
+        fail(true);
         return;
       }
       const available = members.data.map((m) => ({
@@ -96,19 +145,17 @@ export function Accounts({
       }));
       list(available);
       setProfile(
-        person.data?.display_name || user?.email?.split("@")[0] || "Account",
+        person.data?.display_name ||
+          user?.user_metadata?.full_name ||
+          user?.email?.split("@")[0] ||
+          "Account",
       );
       const saved = localStorage.getItem("workspace:" + uid);
       select(
-        saved === ""
-          ? ""
-          : available.find((w) => w.id === saved)?.id || available[0]?.id || "",
+        available.find((w) => w.id === saved)?.id || available[0]?.id || "",
       );
-      if (!available.length) {
-        change("create");
-        notify("");
-        modal.current?.showModal();
-      }
+      if (!available.length && location.pathname !== "/reset")
+        route("create-first", true);
     }
     refresh();
     return () => {
@@ -123,7 +170,19 @@ export function Accounts({
     wait(true);
     notify("");
     try {
-      if (!user) {
+      if (mode === "forgot") {
+        const { error } = await db.auth.resetPasswordForEmail(value("email"), {
+          redirectTo: location.origin + "/reset",
+        });
+        if (error) throw error;
+        notify("If the email is registered, a reset link is on its way.");
+      } else if (mode === "reset") {
+        const { error } = await db.auth.updateUser({
+          password: String(fields.get("password")),
+        });
+        if (error) throw error;
+        route(space ? "home" : "create-first", true);
+      } else if (!user) {
         const credentials = {
           email: value("email"),
           password: String(fields.get("password")),
@@ -132,15 +191,18 @@ export function Accounts({
           mode === "signup"
             ? await db.auth.signUp({
                 ...credentials,
-                options: { emailRedirectTo: location.origin },
+                options: {
+                  emailRedirectTo: location.origin,
+                  data: { full_name: value("name") },
+                },
               })
             : await db.auth.signInWithPassword(credentials);
         if (result.error) throw result.error;
         if (!result.data.session) {
-          change("login");
+          route("login", true);
           notify("Check your email to confirm your account, then sign in.");
         }
-      } else if (mode === "create") {
+      } else if (mode === "create" || !space) {
         const name = value("business");
         if (!name) throw Error("Enter a workspace name.");
         const { data, error } = await db.rpc("new_workspace", { title: name });
@@ -175,224 +237,376 @@ export function Accounts({
       wait(false);
     }
   }
-  const title = !user
-    ? mode === "signup"
-      ? "Create account"
-      : "Sign in"
-    : mode === "create"
-      ? "Create workspace"
-      : mode === "team"
-        ? "Manage access"
-        : "Your account";
-  return (
+  useEffect(() => {
+    const titles: Record<string, string> = {
+      login: "Sign in",
+      signup: "Create account",
+      forgot: "Reset password",
+      reset: "New password",
+      settings: "My profile",
+      team: "Team access",
+      create: "New workspace",
+      "create-first": "New workspace",
+    };
+    if (titles[mode]) document.title = titles[mode] + " · Vyntora";
+    else if (mode === "home")
+      document.title =
+        (document.querySelector(".content h1")?.textContent ||
+          "Sales overview") + " · Vyntora";
+  }, [mode]);
+  async function logout() {
+    const result = await db!.auth.signOut({ scope: "local" });
+    if (result.error) notify(result.error.message);
+  }
+  const signup = mode === "signup",
+    forgot = mode === "forgot",
+    reset = mode === "reset" && !!user;
+  const setup = !!user && !space && !reset;
+  const title = reset
+    ? "Choose a new password"
+    : setup
+      ? "Create a workspace"
+      : signup
+        ? "Create your account"
+        : forgot
+          ? "Reset your password"
+          : "Welcome back";
+  const logo = (
+    <div className="identity">
+      <i /> Vyntora
+    </div>
+  );
+  const business = (
     <>
-      {ready ? (
-        children({ space, profile: user ? profile : "", open })
-      ) : (
-        <main role="status">Opening Vyntora…</main>
-      )}
-      <dialog className="account" ref={modal} aria-labelledby="account-title">
-        <section>
-          <h2 id="account-title">{title}</h2>
-          <button
-            className="close"
-            aria-label="Close account"
-            onClick={() => modal.current?.close()}
+      <label>
+        Workspace name
+        <input
+          name="business"
+          required
+          maxLength={80}
+          placeholder="Business or team name"
+        />
+      </label>
+      <button disabled={busy}>
+        Create workspace <ArrowRight />
+      </button>
+    </>
+  );
+  const message = notice && <p role="status">{notice}</p>;
+  if (!db)
+    return (
+      <main className="gate">
+        {logo}
+        <h1>Account service unavailable</h1>
+        <p>
+          Configure the Supabase URL and publishable key before starting
+          Vyntora.
+        </p>
+      </main>
+    );
+  if (!ready)
+    return (
+      <main role="status" className="gate">
+        {logo}Opening your workspace…
+      </main>
+    );
+  if (failed && user)
+    return (
+      <main className="gate">
+        {logo}
+        {message}
+        <button onClick={() => location.reload()}>Retry</button>
+        <button className="secondary" onClick={logout}>
+          Sign out
+        </button>
+      </main>
+    );
+  if (!user || !space || reset)
+    return (
+      <div className="access account">
+        <div className="brandPanel">
+          {logo}
+          <div className="statement">
+            <span>BUSINESS INTELLIGENCE</span>
+            <h2>
+              See the numbers.
+              <br />
+              Plan your next move.
+            </h2>
+          </div>
+          <svg
+            viewBox="0 0 800 640"
+            preserveAspectRatio="none"
+            aria-hidden="true"
           >
-            <X />
-          </button>
-        </section>
-        {!db ? (
-          <p>
-            Demo mode is available. Configure the Supabase URL and publishable
-            key to enable accounts.
-          </p>
-        ) : (
-          <>
-            <form key={title} onSubmit={submit}>
-              {!user ? (
-                <>
-                  <p>Keep your sales reports in a private workspace.</p>
+            {Array.from({ length: 66 }, (_, i) => (
+              <path
+                key={i}
+                d={`M -10 ${180 + i * 7} C 300 ${120 + i * 11} 460 ${780 - i * 9} 820 ${i * 6}`}
+                stroke="white"
+                strokeOpacity={0.13 + i / 300}
+                fill="none"
+              />
+            ))}
+          </svg>
+        </div>
+        <div className="entry">
+          <form key={title} onSubmit={submit}>
+            {logo}
+            <h1>{title}</h1>
+            <p>
+              {setup
+                ? "Your reports and team will live here."
+                : signup
+                  ? "Start your first workspace."
+                  : forgot
+                    ? "Enter your account email to request a link."
+                    : reset
+                      ? "Use at least eight characters."
+                      : "Sign in to your workspace."}
+            </p>
+            {setup ? (
+              business
+            ) : (
+              <>
+                {signup && (
                   <label>
-                    Email
+                    Full name
+                    <input
+                      name="name"
+                      autoComplete="name"
+                      required
+                      maxLength={80}
+                      placeholder="Your name"
+                    />
+                  </label>
+                )}
+                {!reset && (
+                  <label>
+                    Email address
                     <input
                       type="email"
                       name="email"
                       autoComplete="email"
                       required
+                      placeholder="you@company.com"
                     />
                   </label>
+                )}
+                {!forgot && (
                   <label>
                     Password
-                    <input
-                      name="password"
-                      type="password"
-                      required
-                      minLength={mode === "signup" ? 8 : 1}
-                      autoComplete={
-                        mode === "signup" ? "new-password" : "current-password"
-                      }
-                    />
+                    <div className="pw">
+                      <input
+                        type={visible ? "text" : "password"}
+                        name="password"
+                        required
+                        minLength={signup || reset ? 8 : 1}
+                        autoComplete={
+                          signup || reset ? "new-password" : "current-password"
+                        }
+                        placeholder={
+                          signup || reset
+                            ? "At least 8 characters"
+                            : "Enter your password"
+                        }
+                      />
+                      <button
+                        type="button"
+                        aria-label={visible ? "Hide password" : "Show password"}
+                        onClick={() => reveal(!visible)}
+                      >
+                        {visible ? <EyeOff /> : <Eye />}
+                      </button>
+                    </div>
                   </label>
-                  <button disabled={busy}>
-                    {title}
-                    <ArrowRight />
-                  </button>
+                )}
+                {!signup && !forgot && !reset && (
                   <button
+                    className="link forgot"
                     type="button"
-                    className="secondary"
-                    onClick={() => {
-                      change(mode === "signup" ? "login" : "signup");
-                      notify("");
-                    }}
+                    onClick={() => route("forgot")}
                   >
-                    {mode === "signup"
-                      ? "Already registered? Sign in"
-                      : "Create account"}
+                    Forgot password?
                   </button>
-                </>
-              ) : mode === "create" ? (
+                )}
+                <button disabled={busy}>
+                  {busy
+                    ? "Please wait…"
+                    : signup
+                      ? "Create account"
+                      : forgot
+                        ? "Send reset link"
+                        : reset
+                          ? "Update password"
+                          : "Sign in"}
+                  <ArrowRight />
+                </button>
+              </>
+            )}
+            {message}
+            {user ? (
+              <button className="link" type="button" onClick={logout}>
+                Sign out
+              </button>
+            ) : (
+              <p className="alternate">
+                {signup
+                  ? "Already registered?"
+                  : forgot
+                    ? ""
+                    : "New to Vyntora?"}{" "}
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => route(signup || forgot ? "login" : "signup")}
+                >
+                  {signup || forgot ? "Sign in" : "Create account"}
+                </button>
+              </p>
+            )}
+          </form>
+        </div>
+      </div>
+    );
+  const settings = ["settings", "team", "create"].includes(mode);
+  return (
+    <>
+      <div hidden={settings}>{children({ space, profile, open })}</div>
+      {settings && (
+        <div className="account settings">
+          <header>
+            <button className="secondary" onClick={() => route("home")}>
+              ← Dashboard
+            </button>
+            <h1>My profile</h1>
+            <button className="secondary" onClick={logout}>
+              <LogOut /> Sign out
+            </button>
+          </header>
+          <main>
+            <article>
+              <div className="portrait">
+                {profile.slice(0, 1).toUpperCase()}
+              </div>
+              <h2>{profile}</h2>
+              <p>{user.email}</p>
+              <hr />
+              <strong>{space.name}</strong>
+              <p>{space.role}</p>
+            </article>
+            <article>
+              {mode === "settings" ? (
                 <>
-                  <p>
-                    Start with an empty workspace. Demo sales will stay
-                    separate.
-                  </p>
-                  <label>
-                    Business name
-                    <input
-                      name="business"
-                      required
-                      maxLength={80}
-                      placeholder="Business or team name"
-                    />
-                  </label>
-                  <button disabled={busy}>
-                    <Plus />
-                    Create workspace
-                  </button>
-                </>
-              ) : mode === "team" ? (
-                <>
-                  <p>
-                    Set access for an existing verified user in {space?.name}.
-                    Editors can import sales. Viewers can read and export.
-                  </p>
-                  <label>
-                    Member email
-                    <input name="email" type="email" required />
-                  </label>
-                  <label>
-                    Access
-                    <select name="role">
-                      <option value="viewer">Viewer</option>
-                      <option value="editor">Editor</option>
-                      <option value="remove">Remove access</option>
-                    </select>
-                  </label>
-                  <button disabled={busy}>Update access</button>
+                  <h2>Personal details</h2>
+                  <form onSubmit={submit}>
+                    <label>
+                      Display name
+                      <input
+                        name="profile"
+                        defaultValue={profile}
+                        required
+                        maxLength={80}
+                      />
+                    </label>
+                    <button disabled={busy}>Save profile</button>
+                  </form>
+                  {message}
+                  <hr />
+                  <h2>Workspaces</h2>
+                  {spaces.map((item) => (
+                    <button
+                      key={item.id}
+                      className="secondary switcher"
+                      aria-current={item.id === active}
+                      onClick={() => switchTo(item.id)}
+                    >
+                      <Store />
+                      {item.name}
+                      <small>{item.role}</small>
+                      {item.id === active ? "✓" : <ChevronRight />}
+                    </button>
+                  ))}
+                  <footer>
+                    <button
+                      className="secondary"
+                      onClick={() => route("create")}
+                    >
+                      <Plus />
+                      New workspace
+                    </button>
+                    {space.role === "owner" && (
+                      <button
+                        className="secondary"
+                        onClick={() => route("team")}
+                      >
+                        <Settings2 />
+                        Manage access
+                      </button>
+                    )}
+                  </footer>
                 </>
               ) : (
                 <>
-                  <p>{user.email}</p>
-                  <label>
-                    Display name
-                    <input
-                      name="profile"
-                      defaultValue={profile}
-                      maxLength={80}
-                      required
-                    />
-                  </label>
-                  <button disabled={busy}>Save profile</button>
-                  <h3>Workspaces</h3>
-                  {spaces.map((s) => (
-                    <button
-                      key={s.id}
-                      className="secondary"
-                      type="button"
-                      onClick={() => switchTo(s.id)}
-                    >
-                      <Store />
-                      {s.name} · {s.role}
-                      {s.id === active ? " ✓" : ""}
-                    </button>
-                  ))}
+                  <h2>
+                    {mode === "create" ? "New workspace" : "Manage access"}
+                  </h2>
+                  <form onSubmit={submit}>
+                    {mode === "create" ? (
+                      business
+                    ) : (
+                      <>
+                        <p>Add or update a verified member of {space.name}.</p>
+                        <label>
+                          Member email
+                          <input type="email" name="email" required />
+                        </label>
+                        <label>
+                          Access
+                          <select name="role">
+                            <option value="viewer">Viewer</option>
+                            <option value="editor">Editor</option>
+                            <option value="remove">Remove access</option>
+                          </select>
+                        </label>
+                        <button disabled={busy}>Update access</button>
+                      </>
+                    )}
+                  </form>
+                  {message}
                   <button
-                    type="button"
                     className="secondary"
-                    onClick={() => {
-                      change("create");
-                      notify("");
-                    }}
+                    onClick={() => route("settings")}
                   >
-                    <Plus />
-                    New workspace
+                    Back to profile
                   </button>
-                  {space?.role === "owner" && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={() => {
-                        change("team");
-                        notify("");
-                      }}
-                    >
-                      <Settings2 />
-                      Manage access
-                    </button>
-                  )}
                 </>
               )}
-            </form>
-            {user && mode !== "settings" && (
-              <button
-                className="secondary"
-                onClick={() => {
-                  change("settings");
-                  notify("");
-                }}
-              >
-                Back to account
-              </button>
-            )}
-            {notice && <p role="status">{notice}</p>}
-            <footer>
-              <button className="secondary" onClick={() => switchTo("")}>
-                Explore demo
-              </button>
-              {user && (
-                <button
-                  onClick={async () => {
-                    const result = await db!.auth.signOut({ scope: "local" });
-                    if (result.error) notify(result.error.message);
-                    else modal.current?.close();
-                  }}
-                >
-                  <LogOut />
-                  Sign out
-                </button>
-              )}
-            </footer>
-          </>
-        )}
-      </dialog>
+            </article>
+          </main>
+        </div>
+      )}
     </>
   );
 }
 export function AccountButton({ account }: { account: Account }) {
-  const title = account.profile ? "Account and workspaces" : "Sign in";
   return (
-    <button title={title} aria-label={title} onClick={account.open}>
-      {account.profile ? <UserRound /> : <LogIn />}
-      <span>{account.profile || title}</span>
+    <button title="My profile" aria-label="My profile" onClick={account.open}>
+      <u>{account.profile.slice(0, 1).toUpperCase()}</u>
+      <span>
+        {account.profile}
+        <small>My profile</small>
+      </span>
     </button>
   );
 }
 export function Snapshots({
+  fallback,
   id,
   active,
   onSelect,
 }: {
+  fallback: string;
   id: string;
   active: string;
   onSelect: (id: string) => void;
@@ -415,7 +629,8 @@ export function Snapshots({
       valid = false;
     };
   }, [id, active]);
-  if (!files.length) return null;
+  if (files.length < 2)
+    return <strong className="reportName">{fallback}</strong>;
   return (
     <Picker
       name="Recent imports"

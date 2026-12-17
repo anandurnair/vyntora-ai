@@ -1,7 +1,12 @@
 "use client";
-import Voice from "./Voice"
+import Voice from "./Voice";
 import { useMemo, useRef, useState } from "react";
 import {
+  TrendingUp,
+  Wallet,
+  Percent,
+  ChartColumn,
+  FileSpreadsheet,
   RotateCcw,
   Sparkles,
   Bookmark,
@@ -63,14 +68,27 @@ export default function Simulation({ data, file, workspace, state, update }) {
   const low = Math.min(0, ...vals),
     high = Math.max(1, ...vals);
   const pos = (v) => (100 * (v - low)) / (high - low);
-  function change(next, amount = expenses, lang = language, source = "",voiceTurn=null) {
+  function change(
+    next,
+    amount = expenses,
+    lang = language,
+    source = "",
+    voiceTurn = null,
+  ) {
     generation.current++;
     setAnswer("");
     wait(false);
     setNotice("");
-    update({ params: next, expenses: amount, saved, language: lang, source,voiceTurn });
+    update({
+      params: next,
+      expenses: amount,
+      saved,
+      language: lang,
+      source,
+      voiceTurn,
+    });
   }
-  async function apply(q,voiceTurn=null) {
+  async function apply(q, voiceTurn = null) {
     const id = ++generation.current;
     let values,
       lang = detect(q),
@@ -108,7 +126,13 @@ export default function Simulation({ data, file, workspace, state, update }) {
       setNotice("No changes applied. " + languages[lang][4]);
       return;
     }
-    change(values, expenses, choice === "auto" ? (voiceTurn?.language||lang) : choice, source,voiceTurn);
+    change(
+      values,
+      expenses,
+      choice === "auto" ? voiceTurn?.language || lang : choice,
+      source,
+      voiceTurn,
+    );
     setQuestion("");
   }
   function keep() {
@@ -164,12 +188,14 @@ export default function Simulation({ data, file, workspace, state, update }) {
   return (
     <div className={s.root}>
       <section>
-        <div>
-
-          <p>
-            {file || "Nova Retail"} · {data[0].day} – {data.at(-1).day} · Full
-            report
-          </p>
+        <div className={s.report}>
+          <FileSpreadsheet />
+          <div>
+            <strong>{file}</strong>
+            <p>
+              {data[0].day} – {data.at(-1).day}
+            </p>
+          </div>
         </div>
         <div className={s.buttons}>
           <button
@@ -180,21 +206,24 @@ export default function Simulation({ data, file, workspace, state, update }) {
             }}
           >
             <RotateCcw />
-            Reset changes
+            Reset
           </button>
           <button
             onClick={keep}
             disabled={!after.safe || !changed || saved.length >= 3}
           >
             <Bookmark />
-            Add to comparison
+            Save scenario
           </button>
         </div>
       </section>
       <article className={s.ask}>
         <div className={s.languages}>
+          <h2>
+            <Sparkles /> Ask a what-if question
+          </h2>
           <label>
-            Response language
+            <span className={s.sr}>Response language</span>
             <select
               value={choice}
               onChange={(e) => {
@@ -203,7 +232,7 @@ export default function Simulation({ data, file, workspace, state, update }) {
                   change(params, expenses, e.target.value);
               }}
             >
-              <option value="auto">Detect from question</option>
+              <option value="auto">Auto language</option>
               {Object.entries(languages).map(([code, words]) => (
                 <option key={code} value={code}>
                   {code === "manglish" ? "Manglish" : words[0]}
@@ -219,15 +248,16 @@ export default function Simulation({ data, file, workspace, state, update }) {
               onClick={() => setAI(!useAI)}
             >
               <Sparkles />
-              Gemini planner {useAI ? "on" : "off"}
+              Gemini {useAI ? "on" : "off"}
             </button>
           )}
         </div>
-        {useAI&&<p>Apply sends your question to Gemini.</p>}
+        {useAI && <p>Apply sends your question to Gemini.</p>}
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if(!e.currentTarget.querySelector("[data-capturing]")) apply(question);
+            if (!e.currentTarget.querySelector("[data-capturing]"))
+              apply(question);
           }}
         >
           <input
@@ -236,15 +266,34 @@ export default function Simulation({ data, file, workspace, state, update }) {
             disabled={pending}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="What if prices rise by 15% and sales volume drops by 5%?"
+            placeholder="What if prices rise by 15%?"
           />
-        <Voice workspace={workspace} limit={300} pending={pending} turn={state?.voiceTurn}
-          onQuestion={(text,token)=>{setQuestion(text);apply(text,token)}}
-          reply={after.safe?[labels[1],money(after.revenue),labels[2],money(after.gross),labels[3],display("margin",after.margin)].join(". "):""}>
-          <button disabled={!question.trim() || pending}>
-            {pending ? "Working…" : "Apply"} <ArrowRight />
-          </button>
-        </Voice>
+          <Voice
+            workspace={workspace}
+            limit={300}
+            pending={pending}
+            turn={state?.voiceTurn}
+            onQuestion={(text, token) => {
+              setQuestion(text);
+              apply(text, token);
+            }}
+            reply={
+              after.safe
+                ? [
+                    labels[1],
+                    money(after.revenue),
+                    labels[2],
+                    money(after.gross),
+                    labels[3],
+                    display("margin", after.margin),
+                  ].join(". ")
+                : ""
+            }
+          >
+            <button disabled={!question.trim() || pending}>
+              {pending ? "Working…" : "Apply"} <ArrowRight />
+            </button>
+          </Voice>
         </form>
         <div className={s.buttons}>
           {examples.map((q) => (
@@ -258,7 +307,7 @@ export default function Simulation({ data, file, workspace, state, update }) {
             </button>
           ))}
         </div>
-        {after.safe && (
+        {after.safe && (state?.source || language !== "en") && (
           <div className={s.reply} role="status">
             {state?.source && (
               <small>
@@ -280,7 +329,7 @@ export default function Simulation({ data, file, workspace, state, update }) {
             <SlidersHorizontal />
             Assumptions
           </h2>
-          <p>Changes apply to all products at the same mix.</p>
+          <p>All products · Fixed product mix</p>
           {Object.entries(controls).map(([k, [title, min, max]]) => (
             <div key={k}>
               {k === "overhead" && (
@@ -306,6 +355,9 @@ export default function Simulation({ data, file, workspace, state, update }) {
                   <b>{k === "target" ? params[k] + "%" : signed(params[k])}</b>
                 </span>
                 <input
+                  style={{
+                    "--fill": ((params[k] - min) / (max - min)) * 100 + "%",
+                  }}
                   type="range"
                   aria-label={title}
                   min={min}
@@ -327,7 +379,8 @@ export default function Simulation({ data, file, workspace, state, update }) {
         ) : (
           <div className={s.results}>
             <div className={s.cards}>
-              {metrics.map(([k, title]) => {
+              {metrics.map(([k, title], index) => {
+                const Icon = [TrendingUp, Wallet, Percent, ChartColumn][index];
                 const missing = k === "operating" && expenses === "";
                 const diff =
                   after[k] == null || before[k] == null
@@ -335,7 +388,10 @@ export default function Simulation({ data, file, workspace, state, update }) {
                     : after[k] - before[k];
                 return (
                   <article key={k}>
-                    <span>{title}</span>
+                    <span>
+                      <Icon />
+                      {title}
+                    </span>
                     <strong>{missing ? "—" : display(k, after[k])}</strong>
                     {missing ? (
                       <p>Enter base expenses</p>
@@ -451,64 +507,66 @@ export default function Simulation({ data, file, workspace, state, update }) {
           </div>
         )}
       </div>
-      <article>
-        <h2>Compare scenarios · {saved.length}/3</h2>
-        <p>
-          Comparisons last until you reload or change reports. All use the same
-          base expenses. Your original report stays unchanged.
-        </p>
-        <div className={s.compare}>
-          {saved.map((item, i) => {
-            const result = simulate(base, item, fixed);
-            return (
-              <div key={i}>
-                <section>
-                  <h2>Scenario {i + 1}</h2>
+      {!!saved.length && (
+        <article>
+          <h2>Compare scenarios · {saved.length}/3</h2>
+          <p>
+            Saved for this session and report. All scenarios share base
+            expenses.
+          </p>
+          <div className={s.compare}>
+            {saved.map((item, i) => {
+              const result = simulate(base, item, fixed);
+              return (
+                <div key={i}>
+                  <section>
+                    <h2>Scenario {i + 1}</h2>
+                    <button
+                      className="secondary"
+                      aria-label={"Remove scenario " + (i + 1)}
+                      onClick={() => {
+                        update({
+                          ...state,
+                          params,
+                          expenses,
+                          saved: saved.filter((_, j) => i !== j),
+                        });
+                        setNotice("");
+                      }}
+                    >
+                      <Trash2 />
+                    </button>
+                  </section>
+                  <p>
+                    Price {signed(item.price)} · Volume {signed(item.volume)} ·
+                    Cost {signed(item.cost)} · Expenses {signed(item.overhead)}{" "}
+                    · Target {item.target}%
+                  </p>
+                  {metrics.map(([k, title]) => (
+                    <section key={k}>
+                      {title}
+                      <b>
+                        {k === "operating" && expenses === ""
+                          ? "—"
+                          : display(k, result[k])}
+                      </b>
+                    </section>
+                  ))}
                   <button
                     className="secondary"
-                    aria-label={"Remove scenario " + (i + 1)}
                     onClick={() => {
-                      update({
-                        ...state,
-                        params,
-                        expenses,
-                        saved: saved.filter((_, j) => i !== j),
-                      });
-                      setNotice("");
+                      change(item);
+                      window.scrollTo(0, 0);
                     }}
                   >
-                    <Trash2 />
+                    Load scenario
                   </button>
-                </section>
-                <p>
-                  Price {signed(item.price)} · Volume {signed(item.volume)} ·
-                  Cost {signed(item.cost)} · Expenses {signed(item.overhead)} ·
-                  Target {item.target}%
-                </p>
-                {metrics.map(([k, title]) => (
-                  <section key={k}>
-                    {title}
-                    <b>
-                      {k === "operating" && expenses === ""
-                        ? "—"
-                        : display(k, result[k])}
-                    </b>
-                  </section>
-                ))}
-                <button
-                  className="secondary"
-                  onClick={() => {
-                    change(item);
-                    window.scrollTo(0, 0);
-                  }}
-                >
-                  Load scenario
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </article>
+                </div>
+              );
+            })}
+          </div>
+        </article>
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import "@fontsource-variable/inter";
 import "./style.css";
-export const metadata = { title: "Vyntora | Sales overview" };
+import "./studio.css";
+export const metadata = { title: "Vyntora · Business intelligence" };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" data-theme="light" suppressHydrationWarning>

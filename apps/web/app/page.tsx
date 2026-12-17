@@ -206,7 +206,7 @@ export default function Page() {
   return (
     <Accounts>
       {(account) => (
-        <Dashboard key={account.space?.id || "demo"} account={account} />
+        <Dashboard key={account.space.id} account={account} />
       )}
     </Accounts>
   );
@@ -304,9 +304,10 @@ function Dashboard({ account }: { account: Account }) {
         period(0);
         return;
       }
-      const res = await fetch(f ? "/api/import" : "/api/demo", {
+      if(!f)return;
+      const res = await fetch("/api/import", {
         signal: task.signal,
-        ...(f ? { method: "POST", body: f } : {}),
+        method: "POST", body: f,
       });
       if (!res.ok)
         throw Error(
@@ -485,15 +486,15 @@ function Dashboard({ account }: { account: Account }) {
           <X />
         </button>
       </strong>
-      <div className="workspace">
+      <button className="workspace" title="Workspace settings" onClick={()=>{drawer.current?.close();account.open()}}>
         <Store />
         <div>
-          {space?.name || file || "Nova Retail"}
+          {space.name}
           <small>
-            {space ? space.role : file ? "Imported file" : "Demo workspace"}
+            {space.role}
           </small>
         </div>
-      </div>
+      </button>
       <h3>Analytics</h3>
       {[LayoutDashboard, ChartSpline, Package, ChartPie, BookOpen, Sparkles, SlidersHorizontal].map(
         (Icon, i) => (
@@ -579,7 +580,7 @@ function Dashboard({ account }: { account: Account }) {
           </button>
           <h1>{title}</h1>
           <small>
-            {space ? space.role : file ? "Temporary import" : "Demo data"}
+            {space.name}
           </small>
           <button
             className="theme"
@@ -601,7 +602,7 @@ function Dashboard({ account }: { account: Account }) {
                 update={(value)=>saveScenarios({data,value})}/>
           ) : view === 5 ? (
 
-              <Copilot key={batch || file || "demo"} data={data}
+              <Copilot key={batch || file || space.id} data={data}
                 workspace={space?.id} batch={batch} file={file} light={light}
                 onImport={viewer?undefined:()=>{error("");dialog.current?.showModal()}}
                 onSimulate={(params,language,source,voiceTurn)=>{
@@ -614,9 +615,9 @@ function Dashboard({ account }: { account: Account }) {
             <Knowledge account={account} />
           ) : (
             <>
-              <section>
-                <div>
-                  <strong className="reportName">{file || (space ? "Workspace sales" : "Nova Retail")}</strong>
+              {!!data.length&&<section>
+                <div className="reportSelect">
+                  <Snapshots key={batch} id={space.id} active={batch} onSelect={(id) => load(undefined, id)} fallback={file}/>
                   <p>
                     {rows.length
                       ? pretty(rows[0].day) +
@@ -676,30 +677,15 @@ function Dashboard({ account }: { account: Account }) {
                     Import sales
                   </button>
                 </div>
-              </section>
-              {space && (
-                <div className="snapshots">
-                  <span>{file || space.name}</span>
-                  <Snapshots
-                    key={batch}
-                    id={space.id}
-                    active={batch}
-                    onSelect={(id) => load(undefined, id)}
-                  />
-                </div>
-              )}
-              {!space && file && (
-                <button onClick={() => load()}>Restore demo</button>
-              )}
+              </section>}
               {err && !dialog.current?.open && <p role="alert">{err}</p>}
               {busy ? (
                 <div className="loadingReport" role="status">Loading sales…<i/><i/></div>
               ) : space && !data.length && !err ? (
                 <article className="empty">
-                  <Database/><h2>Welcome to {space.name}</h2>{!viewer&&<button onClick={()=>dialog.current?.showModal()}>Import sales</button>}
-                  <p>
-                    {viewer && "An editor or owner can import sales here."}
-                  </p>
+                  <Database/><h2>Welcome to {space.name}</h2>
+                  <p>{viewer?"Ask an editor or owner to import a report.":"Import your first CSV or Excel report to start tracking sales."}</p>
+                  {!viewer&&<button onClick={()=>dialog.current?.showModal()}><Upload/>Import sales</button>}
                 </article>
               ) : !rows.length ? (
                 <article className="empty">
@@ -975,9 +961,7 @@ function Dashboard({ account }: { account: Account }) {
                 </button>
               </section>
               <p>
-                {space
-                  ? "Validated sales will be saved as a new report visible to all workspace members."
-                  : "Use sample data only. This temporary import clears when you refresh."}
+                This report will be visible to everyone in {space.name}.
               </p>
               <label className="upload">
                 <FileSpreadsheet />
@@ -1001,8 +985,8 @@ function Dashboard({ account }: { account: Account }) {
                 />
               </label>
               <a
-                download="sample.csv"
-                href="data:text/csv,date,product,category,units,price,cost%0A2026-06-01,Arc,Audio,3,100,60"
+                download="sales-template.csv"
+                href="data:text/csv,date,product,category,units,price,cost%0A"
               >
                 <Download />
                 Download template

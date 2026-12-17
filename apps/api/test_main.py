@@ -1,9 +1,8 @@
 import unittest
-from main import parse, demo, HTTPException, columns
+from main import parse, app, HTTPException, columns
 class Tests(unittest.TestCase):
-    def test_demo(self):
-        self.assertEqual(len(demo()),1080)
-        self.assertEqual(demo(), demo())
+    def test_no_sample_route(self):
+        self.assertNotIn("/api/demo", app.openapi()["paths"])
     def test_precision(self):
         self.assertEqual(parse(','.join(columns)+'\n2026-05-01,A,B,3,1.15,0')[0]['price'],115)
     def test_bad(self):

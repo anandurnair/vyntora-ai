@@ -159,7 +159,7 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate,onIm
   const t=current
   return <div className={styles.wrap}>
     <div className={styles.top}>
-      <span title={data.length?data[0].day+" – "+data.at(-1).day:undefined}><FileSpreadsheet/>{file||(!workspace?"Nova Retail · Demo":"No sales report")}</span>
+      <span title={data.length?data[0].day+" – "+data.at(-1).day:undefined}><FileSpreadsheet/>{file||"No sales report"}</span>
       {!data.length&&onImport&&<button className="secondary" onClick={onImport}>Import sales</button>}
       {!!turns.length&&<button className="secondary" onClick={()=>historyDialog.current.showModal()}><History/> History</button>}
     </div>

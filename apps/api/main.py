@@ -8,9 +8,8 @@ import json
 
 import csv
 import io
-import random
 import re
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 from fastapi import FastAPI, HTTPException, Request
 
@@ -43,25 +42,6 @@ def parse(text):
     if not rows or sum(r["units"]*max(r["price"],r["cost"]) for r in rows)>2**53-1:
         raise HTTPException(422, "Empty file or total exceeds supported range.")
     return sorted(rows, key=lambda r:r["day"])
-
-
-@app.get("/api/demo")
-def demo():
-    rng = random.Random(27)
-    rows = []
-    for i in range(180):
-        day = date(2026, 1, 2) + timedelta(days=i)
-        for product, category, price, cost in [
-            ("Arc headphones","Audio",3490,1980+i*4),
-            ("Halo speaker","Audio",1690,870),
-            ("Orbit watch","Wearables",2790,1700),
-            ("Pulse band","Wearables",1290,730),
-            ("Beam lamp","Home",1900,890),
-            ("Link hub","Accessories",1190,520)]:
-            units = int(rng.randint(2,10)*(1+i/320)*(1.35 if day.weekday()>4 else 1))
-            rows.append(dict(day=str(day),product=product,category=category,units=units,
-                             price=price*100,cost=cost*100))
-    return rows
 
 
 async def bounded_body(request, limit):

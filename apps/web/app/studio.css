@@ -1,0 +1,375 @@
+:root[data-theme="light"] {
+  --bg: #f6f8fc;
+  --line: #e3e7f0;
+  --ink: #15223b;
+  --text: #41506b;
+  --brand: #404bd9;
+  --tint: #eceeff;
+  --shadow: 0 3px 8px #243e7205, 0 1px 2px #243e7206;
+}
+html {
+  scroll-padding-top: 82px;
+}
+button,
+select {
+  border-radius: 10px;
+}
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+article,
+dialog {
+  border-radius: 18px;
+}
+nav {
+  gap: 3px;
+}
+nav button {
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 540;
+}
+nav button[aria-current] {
+  border-radius: 11px;
+  color: var(--brand);
+  background: var(--tint);
+}
+nav .workspace {
+  text-align: left;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  min-height: 60px;
+  padding: 10px;
+}
+nav .workspace small,
+.settings article > p {
+  text-transform: capitalize;
+}
+.profile button {
+  text-align: left;
+}
+.profile u,
+.portrait {
+  background: linear-gradient(135deg, #5555df, #247fd6);
+  color: white;
+  flex: none;
+}
+nav .workspace svg {
+  background: var(--tint);
+  color: var(--brand);
+}
+header small {
+  max-width: 38%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+header small:before {
+  flex: none;
+}
+header h1 {
+  font-size: clamp(17px, 1.6vw, 23px);
+}
+header {
+  height: 72px;
+}
+main {
+  padding-top: 24px;
+}
+.stats article,
+.charts article,
+.kbgrid article {
+  box-shadow: var(--shadow);
+}
+.stats .key svg {
+  background: var(--soft);
+  border-radius: 11px;
+}
+.stats article b {
+  letter-spacing: -0.045em;
+}
+.stats .key {
+  font-weight: 550;
+}
+article h2 {
+  letter-spacing: -0.035em;
+}
+.reportName {
+  font-size: 16px;
+  letter-spacing: -0.03em;
+}
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 24px;
+  letter-spacing: -1px;
+  font-weight: 730;
+}
+.identity i {
+  width: 31px;
+  height: 28px;
+  clip-path: polygon(0 0, 28% 0, 50% 49%, 73% 0, 100% 0, 50% 100%);
+  background: linear-gradient(115deg, #3351df 42%, #489cff 43%);
+}
+.access {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 46% 1fr;
+  background: var(--paper);
+}
+.brandPanel {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 94% 72%, #7785ff 0%, transparent 54%),
+    radial-gradient(ellipse at 20% 95%, #1377db, transparent 50%),
+    linear-gradient(150deg, #0c1851, #3746cf 75%);
+  color: white;
+  padding: clamp(32px, 5vw, 90px);
+}
+.brandPanel .identity i {
+  background: linear-gradient(115deg, white 42%, #92cfff 43%);
+}
+.brandPanel svg {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 62%;
+  z-index: -1;
+}
+.statement {
+  position: absolute;
+  top: 30%;
+  left: 10%;
+  right: 6%;
+}
+.statement span {
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 2.4px;
+  color: #c9d9ff;
+}
+.statement h2 {
+  font-size: clamp(32px, 3.45vw, 72px);
+  color: white;
+  line-height: 1.13;
+  letter-spacing: -0.052em;
+  font-weight: 590;
+  margin-top: 18px;
+}
+.entry,
+.gate {
+  display: grid;
+  place-items: center;
+  padding: 28px;
+}
+.gate {
+  text-align: center;
+  align-content: center;
+  gap: 20px;
+  min-height: 90vh;
+}
+.entry form {
+  width: min(400px, 100%);
+  min-width: 0;
+}
+.entry .identity {
+  display: none;
+}
+.entry h1 {
+  font-size: 32px;
+  font-weight: 650;
+  letter-spacing: -1.4px;
+}
+.entry form > p {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+.account label {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 560;
+  gap: 7px;
+  margin: 7px 0;
+}
+.account input,
+.account select {
+  background: var(--paper);
+  font-size: 14px;
+  font-weight: 400;
+  height: 47px;
+  border-radius: 11px;
+  padding-inline: 14px;
+}
+.pw {
+  position: relative;
+}
+.pw input {
+  padding-right: 50px;
+}
+.pw button {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 38px;
+  background: none;
+  color: var(--muted);
+}
+.entry form > button:not(.link) {
+  min-height: 47px;
+  background: #3848d3;
+  font-size: 14px;
+}
+.entry form > button:not(.link):hover {
+  background: #2635b4;
+}
+.account .link {
+  min-height: 28px;
+  background: none;
+  color: var(--brand);
+  padding: 0;
+  font-weight: 600;
+}
+.account .link:hover {
+  text-decoration: underline;
+}
+.forgot {
+  justify-self: end;
+  margin-top: -12px;
+}
+.entry .alternate {
+  text-align: center;
+  padding-top: 12px;
+}
+.account [role="status"] {
+  padding: 12px;
+  background: var(--tint);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.settings main {
+  max-width: 980px;
+  display: grid;
+  gap: 22px;
+  grid-template-columns: minmax(240px, 32%) minmax(0, 1fr);
+  align-items: start;
+  padding-top: 42px;
+}
+.settings header button {
+  width: auto;
+  padding: 0 12px;
+}
+.settings header h1 {
+  margin: auto;
+}
+.settings article {
+  padding: 28px;
+  overflow-wrap: anywhere;
+}
+.settings article:first-child {
+  text-align: center;
+}
+.settings article:first-child p:first-of-type {
+  text-transform: none;
+}
+.portrait {
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  width: 78px;
+  line-height: 78px;
+  font-size: 30px;
+  font-weight: 600;
+}
+.settings hr {
+  margin: 23px 0;
+  border: none;
+  border-top: 1px solid var(--line);
+}
+.settings .switcher {
+  display: flex;
+  width: 100%;
+  margin-top: 14px;
+  text-align: left;
+  padding-block: 12px;
+}
+.settings .switcher small {
+  margin-left: auto;
+}
+.settings .switcher[aria-current="true"] {
+  background: var(--tint);
+  color: var(--brand);
+}
+.settings footer {
+  flex-wrap: wrap;
+}
+.settings form button {
+  justify-self: start;
+}
+@media (min-width: 1201px) {
+  .shell:not(.mini) {
+    --side: 246px;
+  }
+}
+@media (max-width: 800px) {
+  .access,
+  .settings main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .brandPanel {
+    display: none;
+  }
+  .entry .identity {
+    display: flex;
+    margin-bottom: 30px;
+  }
+  .settings main {
+    padding-top: 18px;
+  }
+  .settings article {
+    padding: 18px;
+  }
+}
+@media (max-width: 600px) {
+  header {
+    height: 58px;
+  }
+  .settings header button {
+    font-size: 12px;
+    padding: 0 7px;
+  }
+  .settings header h1 {
+    font-size: 15px;
+  }
+  .entry {
+    padding: 22px;
+  }
+  .entry h1 {
+    font-size: 28px;
+  }
+  .account input {
+    font-size: 16px;
+  }
+}
+.reportSelect {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.reportSelect > p {
+  margin: 6px 0;
+}
+.empty h2 {
+  font-size: 21px;
+}
+.empty > p {
+  margin: 10px 0;
+}
+.empty > svg {
+  padding: 13px;
+  width: 54px;
+  height: 54px;
+  background: var(--tint);
+  border-radius: 17px;
+}

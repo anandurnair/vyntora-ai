@@ -1,5 +1,5 @@
 # Vyntora
-Sales analytics for a fictional electronics retailer. Module 1 is in development. Try the seeded dataset or import synthetic sales to explore revenue, gross profit and category mix.
+Workspace-based sales analytics, document search, business copilot and scenario modeling. Configure Supabase below before starting the web app.
 
 ## Local setup
 Use Python 3.11+ and Node 22+. In one terminal run
@@ -20,7 +20,7 @@ In another terminal run
 Open http://localhost:3000. Next.js proxies /api to FastAPI. Set API_URL before building for another backend. Run npm run build and npm start to test production mode.
 
 ## Data contract
-GET /api/demo generates 180 days of repeatable sales. POST /api/import accepts raw UTF-8 CSV or single-sheet XLSX with the exact header below. Use values only, with ISO dates or Excel date cells. Maximum 1 MB and 10,000 rows. Use synthetic data only. Guest imports are temporary. Signed-in workspace imports are saved in Supabase after validation.
+POST /api/import accepts raw UTF-8 CSV or single-sheet XLSX with the exact header below. Use values only, with ISO dates or Excel date cells. Maximum 1 MB and 10,000 rows. Use synthetic data only. Guest imports are temporary. Signed-in workspace imports are saved in Supabase after validation.
 
     date,product,category,units,price,cost
     2026-06-01,Arc,Audio,3,100,60
@@ -35,7 +35,7 @@ Create apps/web/.env.local using the project Connect panel and restart Next.js. 
     NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME
 
-Choose Sign in → Create account. Confirm your email if prompted. Create a workspace and upload the CSV example above. Refresh and check for ₹300 revenue and ₹120 gross profit. Each file creates a separate report. The newest loads by default and the picker offers the most recent 100 reports. Only normalized rows and metadata are stored, not the raw file.
+Allow your app origin and its /reset URL in Supabase Auth redirect URLs. Visit /signup to register. Use /login to sign in, /forgot for password recovery and /profile for account and workspace settings. Confirm your email if prompted. Create a workspace and upload the CSV example above. Refresh and check for ₹300 revenue and ₹120 gross profit. Each file creates a separate report. The newest loads by default and the picker offers the most recent 100 reports. Only normalized rows and metadata are stored, not the raw file.
 
 Owners can grant access by verified account email. Editors can import, viewers can read and export. Refresh after membership changes. Test isolation with two accounts in separate browser profiles. The SQL fixtures in tests/isolation.sql are for a disposable local database only.
 
@@ -57,19 +57,19 @@ Use Python 3.11 or 3.12. From apps/api with the virtual environment active, run
 
 The downloader verifies SHA-256 hashes for the quantized Xenova/all-MiniLM-L6-v2 ONNX export and tokenizer from Hugging Face (~24 MB). Model files stay in apps/api/.models. The API runs inference locally on CPU. No model key is needed.
 
-Start the web app as above. Open Knowledge in the sidebar, choose Try a sample policy in demo mode, then Find answer. Expect a 30-day return window with the first page linked. Demo documents remain in browser memory until leaving Knowledge. Demo inference sends the upload and questions to your FastAPI server.
+Open Knowledge in your workspace, add a text document, then ask a question about it and check the source passage.
 
 For persistent search use a signed-in workspace. Existing installations need the workspace_knowledge migration once. Apply all migrations in order on a new project. Owners and editors can upload and delete. Viewers can search. Only extracted text, page numbers, filenames, metadata and embeddings persist, so treat the database as sensitive. Deletion cascades to passages. Test tests/knowledge.sql only in an isolated disposable database.
 
 - Upload a text PDF (up to 50 pages), Markdown or UTF-8 TXT under 2 MB. No OCR. Split large files at 80 passages. English works best.
 - FastAPI extracts overlapping passages, embeds them into 384 dimensions and returns them to the browser. The browser uses the signed-in user's Supabase session to insert each document atomically. Postgres RLS restricts reads and writes by membership.
-- pgvector returns up to four passages by cosine similarity (minimum 0.35). Demo mode uses the equivalent in-memory dot product. Scores are heuristics. Verify important answers against the displayed source text.
+- pgvector returns up to four passages by cosine similarity (minimum 0.35). Scores are heuristics. Verify important answers against the displayed source text.
 - By default MiniLM ranks sentences and returns a direct excerpt. For generative RAG, run Ollama on the API machine, pull an installed model such as qwen2.5:3b and set VYNTORA_OLLAMA_MODEL=qwen2.5:3b before starting FastAPI. The local generator receives the question and passages. On timeout or invalid citation the service falls back to extractive search. Generated answers may be incorrect.
-- This is a development setup. The stateless inference endpoints do not have database credentials. They accept unauthenticated requests for the demo and process one request per worker at a time. Before public deployment add authentication, rate limits and sandboxed PDF processing with memory and time limits. Use synthetic documents for testing.
+- This is a development setup. The stateless inference endpoints do not have database credentials. They accept unauthenticated requests and process one request per worker at a time. Before public deployment add authentication, rate limits and sandboxed PDF processing with memory and time limits. Use synthetic documents for testing.
 
 ## Module 3 — Business copilot
 
-Open Copilot in the sidebar. Choose a sales report from Overview first. The copilot uses that full report independently of the dashboard filters. Demo conversations last until leaving the page. No Gemini key is needed for the local rules and calculations.
+Open Copilot in the sidebar. Choose a sales report from Overview first. The copilot uses that full report independently of the dashboard filters. No Gemini key is needed for the local rules and calculations.
 
 Try "Which products have the highest margin?", "What about 30 days?", "Compare profit over 7 days" or "Show the revenue trend". Use exact product or category names. The active scope is shown with each result. Verify that scope before using an answer. The parser supports a limited set of questions, not arbitrary SQL, forecasts or causal inference. Periods end on the latest report date. Last month is the calendar month preceding that date. Partial windows may contain gaps. Profit is gross profit. Margin divides total gross profit by total sales. Loss warnings and cost checks are arithmetic suggestions.
 
@@ -80,7 +80,7 @@ Apply the copilot_history migration once after the earlier migrations (already a
 ### Optional Gemini function calling
 In apps/web/.env.local configure server-only GEMINI_API_KEY, VYNTORA_GEMINI_MODEL (a Gemini model supporting function calling) and VYNTORA_PLANNER_USERS (comma-separated Supabase Auth UUIDs). Restart Next.js. Leave these unset to disable external planning. Never use NEXT_PUBLIC for the Gemini key. Sign in with an allowed account and select Gemini planner. Only the submitted question is sent to Google, so avoid sensitive details. The server validates a single analyze_report call against supported metrics, periods and groupings. The browser executes the calculation and falls back to local rules on failure. Configure request limits and provider quotas before exposing this endpoint publicly.
 
-From apps/web run `node app/insights.test.mjs` and `npm run build`. With both servers running, test the demo prompts, check chart figures against Overview, switch reports and confirm private history with two accounts. Verify citations after deleting a source.
+From apps/web run `node app/insights.test.mjs` and `npm run build`. With both servers running, test suggested prompts, check chart figures against Overview, switch reports and confirm private history with two accounts. Verify citations after deleting a source.
 
 ## Module 4 — Business simulation
 

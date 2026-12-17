@@ -26,7 +26,7 @@ async function api(action: string, body: BodyInit) {
   return data;
 }
 export default function Knowledge({ account }: { account: Account }) {
-  const w = account.space?.id,
+  const w = account.space.id,
     canEdit = account.space?.role !== "viewer";
   const [docs, list] = useState<Doc[]>([]),
     [question, ask] = useState(""),
@@ -79,7 +79,7 @@ export default function Knowledge({ account }: { account: Account }) {
           "Choose a PDF, TXT or MD file up to 2 MB with a short name.",
         );
       const chunks: Chunk[] = await api("index", f);
-      if (w) {
+      {
         const { data, error } = await db!.rpc("index_document", {
           w,
           filename: f.name,
@@ -87,34 +87,20 @@ export default function Knowledge({ account }: { account: Account }) {
         });
         if (error) throw Error(error.message);
         list([{ id: data, filename: f.name }, ...docs]);
-      } else
-        list([{ id: crypto.randomUUID(), filename: f.name, chunks }, ...docs]);
+      }
     });
   }
   function search() {
     run("Searching passages…", async () => {
       const vector: number[] = await api("query", JSON.stringify({ question }));
       let hits: Hit[];
-      if (w) {
+      {
         const { data, error } = await db!.rpc("search_documents", {
           w,
           query_vector: vector,
         });
         if (error) throw Error(error.message);
         hits = data;
-      } else {
-        hits = docs
-          .flatMap((d) =>
-            (d.chunks || []).map((c) => ({
-              filename: d.filename,
-              page: c.page,
-              passage: c.passage,
-              score: c.embedding.reduce((s, v, i) => s + v * vector[i], 0),
-            })),
-          )
-          .filter((h) => h.score >= 0.35)
-          .sort((a, b) => b.score - a.score)
-          .slice(0, 4);
       }
       const reply = await api(
         "answer",
@@ -126,11 +112,6 @@ export default function Knowledge({ account }: { account: Account }) {
   return (
     <div className="knowledge">
 
-      <p>
-        {w
-          ? "Search documents shared with your workspace."
-          : "Demo files clear when you leave this page. Switch to a workspace to save them."}
-      </p>
       <div className="kbgrid">
         <article>
           <h2>
@@ -225,25 +206,6 @@ export default function Knowledge({ account }: { account: Account }) {
                 <Upload /> Add document
               </button>
               <p>Text PDF, TXT or Markdown · 2 MB max</p>
-              {!w && (
-                <button
-                  disabled={!!busy}
-                  className="secondary"
-                  onClick={() => {
-                    ask("How long do customers have to return a purchase?");
-                    add(
-                      new File(
-                        [
-                          "Customers may return purchases within 30 days of delivery. Refunds are processed within five business days.",
-                        ],
-                        "Sample policy.txt",
-                      ),
-                    );
-                  }}
-                >
-                  Try a sample policy
-                </button>
-              )}
             </>
           )}
           {docs.map((d) => (

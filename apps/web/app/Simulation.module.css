@@ -186,9 +186,7 @@
   .ask form {
     flex-wrap: wrap;
   }
-  .ask form button {
-    width: 100%;
-  }
+
   .bar {
     grid-template-columns: minmax(0, 1fr) 99px;
   }
@@ -246,6 +244,224 @@
   color: var(--text);
   display: block;
 }
-.ask form {display:block;border:1px solid var(--line);padding:12px;border-radius:18px;margin-top:12px}
-.ask form:focus-within{border-color:var(--brand)}
-.ask form input{background:transparent;width:100%;border:none;outline:none;padding:0 6px;margin-bottom:8px}
+.ask form {
+  display: block;
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 18px;
+  margin-top: 12px;
+}
+.ask form:focus-within {
+  border-color: var(--brand);
+}
+.ask form input {
+  background: transparent;
+  width: 100%;
+  border: none;
+  outline: none;
+  padding: 0 6px;
+  margin-bottom: 8px;
+}
+.report {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.report svg,
+.cards span svg {
+  background: var(--tint);
+  color: var(--brand);
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  padding: 9px;
+}
+.report p {
+  margin: 0;
+  font-size: 12px;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.ask {
+  background: linear-gradient(115deg, var(--tint), var(--paper) 65%);
+  padding: 18px;
+}
+.ask form {
+  background: var(--paper);
+  padding: 8px 12px;
+}
+.ask form input {
+  font-size: 15px;
+}
+.ask h2 {
+  margin-right: auto;
+}
+.ask h2 svg {
+  color: var(--brand);
+}
+.ask .languages select,
+.ask .languages button {
+  min-height: 34px;
+  font-size: 12px;
+  background: var(--paper);
+}
+.ask .buttons button {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 18px;
+  font-weight: 500;
+  color: var(--text);
+}
+.ask .buttons button:hover {
+  background: var(--paper);
+  color: var(--brand);
+}
+.ask .buttons {
+  gap: 6px;
+}
+.slider input {
+  appearance: none;
+  background: linear-gradient(
+    to right,
+    var(--brand) var(--fill),
+    var(--line) var(--fill)
+  );
+  border: none;
+  height: 6px;
+  border-radius: 8px;
+  margin: 16px 0 10px;
+}
+.slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 3px solid var(--brand);
+  background: var(--paper);
+  box-shadow: 0 1px 6px #21288024;
+}
+.slider input::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 3px solid var(--brand);
+  background: var(--paper);
+}
+.slider b {
+  font-variant-numeric: tabular-nums;
+  padding: 5px 10px;
+  border-radius: 9px;
+}
+.fixed {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.cards span {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-weight: 550;
+}
+.cards span svg {
+  width: 30px;
+  height: 30px;
+  padding: 7px;
+}
+.cards article:nth-child(2) svg {
+  background: var(--good);
+  color: var(--positive);
+}
+.cards strong {
+  margin: 9px 0 4px;
+  letter-spacing: -0.045em;
+}
+.cards p {
+  font-size: 12px;
+}
+.cards b {
+  padding: 3px 6px;
+  border-radius: 7px;
+  display: inline-block;
+}
+.cards .up {
+  background: var(--good);
+}
+.cards .down {
+  background: var(--bad);
+}
+.bar div,
+.bar i {
+  border-radius: 10px;
+  height: 9px;
+}
+.bar:last-child i {
+  background: linear-gradient(90deg, #5753dd, #4984f5);
+}
+@media (min-width: 1050px) {
+  .root {
+    grid-template-columns: minmax(270px, 27%) minmax(0, 1fr);
+    align-items: start;
+  }
+  .root > section,
+  .root > article:not(.ask) {
+    grid-column: 1/-1;
+  }
+  .grid {
+    display: contents;
+  }
+  .panel {
+    grid-column: 1;
+    grid-row: 2/4;
+  }
+  .ask,
+  .results,
+  .grid > [role="alert"] {
+    grid-column: 2;
+    min-width: 0;
+  }
+  .ask {
+    grid-row: 2;
+  }
+}
+@media (min-width: 1600px) {
+  .cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .cards article {
+    padding: 14px;
+  }
+  .cards strong {
+    font-size: 22px;
+  }
+  .cards b {
+    display: block;
+    width: fit-content;
+    margin: 5px 0 0;
+  }
+}
+@media (max-width: 600px) {
+  .report {
+    width: 100%;
+  }
+  .root > section .buttons button {
+    padding: 0 10px;
+  }
+  .ask .languages h2 {
+    width: 100%;
+  }
+  .cards span {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .cards span svg {
+    display: none;
+  }
+  .cards strong {
+    font-size: 16px;
+  }
+}
