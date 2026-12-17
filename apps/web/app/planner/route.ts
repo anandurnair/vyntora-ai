@@ -1,5 +1,8 @@
 import {createClient} from "@supabase/supabase-js"
 
+// Cache only the model mapping on this server, never requests or credentials.
+let replacement:{configured:string;name:string;expires:number}|undefined
+
 // Only the question leaves Vyntora. Gemini can request one read-only operation.
 export async function POST(request:Request){
   const error=(message:string,status:number)=>Response.json({error:message},{status})
@@ -26,12 +29,16 @@ export async function POST(request:Request){
       documents:{type:"BOOLEAN"},rank:{type:"BOOLEAN"}
     },required:["metric","documents"]
   }
+  const configured=model
+  if(replacement?.configured===configured && replacement.expires>Date.now()){
+    model=replacement.name
+  }
+  let stage="generating a plan with "+model
   try{
     const base="https://generativelanguage.googleapis.com/v1beta/models"
-    const signal=AbortSignal.timeout(25000)
     const generate=(name:string)=>fetch(base+"/"+name+":generateContent",{
       method:"POST",headers:{"x-goog-api-key":key,"Content-Type":"application/json"},
-      cache:"no-store",signal,
+      cache:"no-store",signal:AbortSignal.timeout(40000),
       body:JSON.stringify({
         contents:[{role:"user",parts:[{text:body.question}]}],
         tools:[{functionDeclarations:[{name:"analyze_report",description:"Choose a supported sales metric and optional document retrieval. Use none when no sales metric applies. Set documents for policies, contracts or targets.",parameters}]}],
@@ -41,8 +48,10 @@ export async function POST(request:Request){
     let res=await generate(model)
     // Only retry a missing Flash model, never a quota or authorization failure.
     if(res.status===404 && model.includes("-flash")){
+      replacement=undefined
+      stage="listing available Flash models"
       const catalog=await fetch(base+"?pageSize=1000",{
-        headers:{"x-goog-api-key":key},cache:"no-store",signal
+        headers:{"x-goog-api-key":key},cache:"no-store",signal:AbortSignal.timeout(8000)
       })
       if(catalog.ok){
         const {models=[]}=await catalog.json()
@@ -55,6 +64,8 @@ export async function POST(request:Request){
         candidates.sort((a,b)=>priority(a)-priority(b)||b.localeCompare(a,"en",{numeric:true}))
         if(candidates.length){
           model=candidates[0]
+          stage="retrying with "+model
+          replacement={configured,name:model,expires:Date.now()+600000}
           res=await generate(model)
         }
       }else{
@@ -84,7 +95,7 @@ export async function POST(request:Request){
       documents:documents===true,rank:rank===true
     })
   }catch(e){
-    if(e instanceof Error && e.name==="TimeoutError")return error("Gemini timed out after 25 seconds. Retry the question.",504)
+    if(e instanceof Error && e.name==="TimeoutError")return error("Gemini timed out while "+stage+". Retry the question.",504)
     return error("Could not reach Gemini or read its response. Check the Next.js server connection.",502)
   }
 }

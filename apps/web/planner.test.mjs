@@ -42,3 +42,21 @@ const response=await POST(new Request('http://localhost/planner',{method:'POST',
 assert.equal((await response.json()).model,'gemini-flash-latest')
 assert.equal(calls,3)
 console.log("Flash discovery and retry passed")
+
+const request=()=>new Request('http://localhost/planner',{method:'POST',headers:{authorization:'Bearer test'},body:JSON.stringify({question:'Total profit?'})})
+assert.equal((await POST(request())).status,200)
+assert.equal(calls,4,'Skip the missing model and catalog on subsequent requests')
+process.env.VYNTORA_GEMINI_MODEL='gemini-1-flash'
+const signals=new Set()
+global.fetch=async(url,options)=>{
+  if(String(url).includes('supabase.co'))return Response.json({id:'tester'})
+  signals.add(options.signal)
+  if(url.includes('1-flash:'))return Response.json({}, {status:404})
+  if(url.includes('models?'))return Response.json({models:[{name:'models/gemini-3-flash',supportedGenerationMethods:['generateContent']}]})
+  throw new DOMException('expired','TimeoutError')
+}
+const retry=await POST(request())
+assert.equal(signals.size,3)
+assert.equal(retry.status,504)
+assert.match((await retry.json()).error,/retrying with gemini-3-flash/)
+console.log('Model cache, independent timeouts and retry diagnostics passed')
