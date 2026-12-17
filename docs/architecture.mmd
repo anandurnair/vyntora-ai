@@ -1,0 +1,19 @@
+flowchart TB
+    UI["Browser · React and ECharts<br/>Reports, chat and scenario calculations"]
+    WEB["Next.js · Vercel<br/>Authenticated API proxy and planner"]
+    DB[("Supabase<br/>Auth · PostgreSQL · pgvector")]
+    API["FastAPI · Render<br/>File validation, analytics and MiniLM"]
+    AI["Google Gemini<br/>Optional planning, chat and transcription"]
+    LOCAL["Ollama · optional<br/>Document answer generation"]
+    UI <-->|"Session, workspace rows and vector search"| DB
+    UI <-->|"Processing and planner requests"| WEB
+    WEB -->|"Session and quota checks"| DB
+    WEB <-->|"Shared secret over HTTPS"| API
+    WEB -.->|"Question and enabled context or audio"| AI
+    API -.->|"Retrieved passages"| LOCAL
+    classDef primary fill:#253da8,color:#fff,stroke:#243382
+    classDef service fill:#edf2ff,color:#152856,stroke:#8398d3
+    classDef optional fill:#e4f7f2,color:#104b42,stroke:#48a596
+    class UI primary
+    class WEB,DB,API service
+    class AI,LOCAL optional
