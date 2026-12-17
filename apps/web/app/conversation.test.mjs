@@ -55,3 +55,15 @@ assert.equal(
 );
 assert.equal(plan("why is the sky blue?", previous.params).metric, null);
 console.log("Conversation checks passed");
+
+for (const question of ["i need some help in bussiness", "Hey, can you help me with my buisness?", "I need business advice", "I need some help!"]) {
+  const local = plan(question, {metric:"profit"});
+  assert.match(local.chat, /What do you sell/);
+  assert.equal(local.metric, null);
+  assert.equal(plan(question, {}, {chat:"Model advice"}).chat, "Model advice");
+}
+assert.match(plan("finding customers").chat,/enquiries/);
+assert.match(plan("setting prices").chat,/₹100/);
+assert.match(plan("improving profit").chat,/gross margin/);
+assert.equal(plan("help me compare my sales").metric,"revenue");
+assert.equal(plan("how is my business doing").metric,"revenue");

@@ -1,4 +1,4 @@
-import {normalizeQuestion,conversation} from "./conversation.mjs"
+import {normalizeQuestion,conversation,businessHelp} from "./conversation.mjs"
 const labels = {profit:"Gross profit", revenue:"Revenue", units:"Units sold", margin:"Gross margin"}
 const dayMs = 86400000
 const amount = new Intl.NumberFormat("en-IN",{maximumFractionDigits:2})
@@ -13,6 +13,8 @@ export function plan(question,previous={},suggestion={}){
   const q=normalizeQuestion(question)
   const chat=conversation(question)
   if(chat)return {chat,metric:null,docs:false}
+  const advice=businessHelp(question)
+  if(advice)return {chat:suggestion.chat||advice,advice:true,metric:null,docs:false}
   const follow=/^(?:last \d+ days?|last (week|month)|for (the )?(last )?\d+ days?|what about|how about|which one|and |same |now |break |by |compare |instead|show (it|that)|why(?:[?!. ]*$| (?:did|is|was|are) (?:it|that|this|my|our|profit|sales|revenue|margin)\b))/.test(q)
   const base=follow?previous:{}
   const metric=/margin/.test(q)?"margin":/profit|earnings/.test(q)?"profit":/units|quantity|volume/.test(q)?"units":/revenue|sales|turnover|how (?:is|s) (?:my|our|the) business|business overview|business doing/.test(q)?"revenue":null

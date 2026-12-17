@@ -128,3 +128,18 @@ export function canUseChat(q, params) {
     q,
   );
 }
+
+// Keep broad coaching requests separate from requests for report figures.
+export function businessHelp(text) {
+  const q = normalizeQuestion(text).replace(/[^a-z0-9%]+/g, " ").trim();
+  if (/^(?:(?:can|could|would) (?:you|u) |i (?:need|want|would like) |i m looking for )?(?:some |a little )?(?:help|advice|guidance|support|tips)(?: me)?(?: (?:in|with|on|for|about))?(?: (?:my|our|a|small|new|online))* business(?: please)?$/.test(q) ||
+      /^(?:i (?:need|want) (?:some )?help|(?:i need )?business (?:help|advice|tips)|help me|how (?:can|do) i (?:grow|improve|start) (?:my|a) business)$/.test(q))
+    return "Of course. What do you sell, and what’s your biggest challenge right now — finding customers, setting prices, or improving profit?";
+  if (/^(?:finding|getting|attracting|find|get) (?:more |new )?customers$/.test(q))
+    return "Start by asking your last five customers how they found you. Test one offer on the channel they mention most and track how many enquiries become sales. Where do you currently reach customers?";
+  if (/^(?:setting prices|pricing|how to price my products)$/.test(q))
+    return "Start with your cost per unit and the gross margin you want. For example, a ₹70 cost and a 30% gross margin mean a ₹100 price. What does one unit cost you?";
+  if (/^(?:improving|improve|increasing|increase) (?:my |our )?profits?$/.test(q))
+    return "Compare gross margin and units sold by product. A high-volume item with a thin margin is a good place to test a small price change. Which product should we look at?";
+  return null;
+}

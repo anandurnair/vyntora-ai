@@ -305,7 +305,7 @@ export default function Copilot({
         engine = "Local analysis";
       if (
         gemini &&
-        !local.chat &&
+        (!local.chat || (local.advice && !docs)) &&
         !(previous && local.follow && !hypothetical)
       ) {
         try {
