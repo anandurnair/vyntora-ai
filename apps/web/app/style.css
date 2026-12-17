@@ -1162,3 +1162,11 @@ button.picker[data-state="open"] {
     grid-row: 1;
   }
 }
+header { position:sticky; top:0; z-index:70; padding-inline:max(3%, calc(50% - 790px)); }
+header h1 {font-size:21px;letter-spacing:-.65px}
+.reportName {overflow-wrap:anywhere}
+@media(max-width:600px){
+ header h1{font-size:17px;letter-spacing:-.4px}
+ header small{display:none}
+ header .theme{margin-left:auto}
+}

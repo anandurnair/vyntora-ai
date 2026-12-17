@@ -43,3 +43,7 @@
 .voice details[open] select {
   margin-top: 6px;
 }
+.voice { margin:0; line-height:1.5 }
+.voice small {margin:10px 0 0}
+.voice [role="status"]:not(:empty){margin-top:8px;font-weight:600}
+.voice summary {font-size:12px;padding:6px}

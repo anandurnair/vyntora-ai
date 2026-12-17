@@ -125,7 +125,7 @@ export default function Knowledge({ account }: { account: Account }) {
   }
   return (
     <div className="knowledge">
-      <h1>Knowledge</h1>
+
       <p>
         {w
           ? "Search documents shared with your workspace."

@@ -2,7 +2,7 @@
 import {spokenSummary} from "./spoken.mjs"
 import Voice from "./Voice"
 import {useEffect, useRef, useState} from "react"
-import {Sparkles, ArrowUp, Trash2, X} from "lucide-react"
+import {FileSpreadsheet, History, ArrowUpRight, Lightbulb, Sparkles, ArrowUp, Trash2, X} from "lucide-react"
 import {db} from "./Workspace"
 import {detect,localScenario,wantsScenario} from "./languages.mjs"
 import {plan, analyze, formatValue} from "./insights.mjs"
@@ -64,6 +64,7 @@ function Chart({report,light}){
 }
 
 export default function Copilot({data,workspace,batch,file,light,onSimulate}){
+  const [selected,select]=useState(null)
   const [turns,setTurns]=useState([]),[input,setInput]=useState(""),[pending,setPending]=useState(false)
   const [notice,setNotice]=useState(""),[gemini,enable]=useState(false),[docs,toggle]=useState(false)
   const confirm=useRef(null),form=useRef(null)
@@ -129,6 +130,7 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate}){
           question,response:{version:1,params,engine}})
         if(error)warnings.push("Answer shown locally. History could not be saved.")
       }
+      select(null)
       setTurns(old=>[turn,...old].slice(0,20))
       setInput("");setNotice(warnings.join(" "))
     }catch(e){setNotice(e.message)}
@@ -148,32 +150,33 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate}){
     finally{setPending(false)}
   }
 
+  const current=turns.find(t=>t.id===selected)||turns[0]
+  function draft(q){
+    setInput(q)
+    form.current.querySelector("textarea").focus()
+  }
   return <div className={styles.wrap}>
-    <section><div><h1>Business copilot</h1>
-      <p>{file||(!workspace?"Nova Retail · Demo":"No sales report")} · {saved?"Private history · Latest 20":"Temporary conversation"}</p></div>
-      {!!turns.length&&<button className="secondary" disabled={pending} onClick={()=>confirm.current.showModal()}><Trash2/> Clear history</button>}
-    </section>
-    <article>
+   <div className={styles.column}>
+    <article className={styles.compose}>
       <h2><Sparkles/> Ask about your business</h2>
       <form onSubmit={submit} ref={form}>
-        <textarea aria-label="Business question" placeholder="Which category generated the most profit?" rows={2}
+        <textarea aria-label="Business question" placeholder="Ask about sales, compare profits or try a pricing change…" rows={2}
           disabled={pending} value={input} maxLength={500} onChange={e=>setInput(e.target.value)}
           onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();form.current.requestSubmit()}}}/>
-        <div className={styles.actions}>
-          {workspace&&<button type="button" className="secondary" aria-pressed={docs} onClick={()=>toggle(!docs)}>Include documents</button>}
-          {workspace&&<button type="button" className="secondary" aria-pressed={gemini} onClick={()=>enable(!gemini)}>Gemini planner</button>}
-          <button disabled={pending||!input.trim()}>{pending?"Working…":"Ask"}<ArrowUp/></button>
-        </div>
+        <Voice workspace={workspace} limit={500} pending={pending} onQuestion={(text,token)=>submit(null,text,token)}
+          turn={turns[0]?.voiceTurn} reply={spokenSummary(turns[0])}>
+          <button className={styles.send} disabled={pending||!input.trim()}>{pending?"Working…":"Ask"}<ArrowUp/></button>
+        </Voice>
       </form>
-      <Voice workspace={workspace} limit={500} pending={pending} onQuestion={(text,token)=>submit(null,text,token)}
-        turn={turns[0]?.voiceTurn} reply={spokenSummary(turns[0])}/>
+      {workspace&&<div className={styles.actions}>
+        <button type="button" aria-pressed={docs} onClick={()=>toggle(!docs)}>Include documents</button>
+        <button type="button" aria-pressed={gemini} onClick={()=>enable(!gemini)}>Gemini planner</button>
+      </div>}
       {gemini&&<p>Submitting sends your question to Google Gemini. Sales rows and retrieved passages stay out of the planner request.</p>}
-      <p>Uses the full selected report. Dates are relative to its latest sale. Ask about a product by its exact name.</p>
-      <div className={styles.prompts}>{prompts.slice(0,workspace?4:3).map(q=><button className="secondary" key={q} onClick={()=>{setInput(q);form.current.querySelector("textarea").focus()}}>{q}</button>)}</div>
       {notice&&<p role="status">{notice}</p>}
     </article>
     <div aria-live="polite">
-      {turns.map(t=><article key={t.id}>
+      {current&&[current].map(t=><article className={styles.answer} key={t.id}>
         <div className={styles.line}><h2>{t.question}</h2><small>{t.engine}</small></div>
         {t.report.range&&<p>{t.report.range}</p>}
         <div className={styles.summary}>{t.voiceTurn?.language&&t.voiceTurn.language!=="en"&&t.report.total!=null&&<p>{spokenSummary(t)}</p>}{t.report.summary}</div>
@@ -186,9 +189,28 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate}){
             <summary>[{i+1}] {h.filename} · p. {h.page}</summary><p>{h.passage}</p>
           </details>)}
         </div>}
-        <button className="secondary" onClick={()=>{setInput(t.question);form.current.querySelector("textarea").focus()}}>Ask again</button>
+        <button className="secondary" onClick={()=>{draft(t.question)}}>Ask again</button>
       </article>)}
     </div>
+   </div>
+   <div className={styles.column}>
+    <article className={styles.report}>
+      <h2><FileSpreadsheet/> Active report</h2>
+      <strong>{file||(!workspace?"Nova Retail · Demo":"No sales report")}</strong>
+      {!!data.length&&<p>{data[0].day} – {data.at(-1).day}</p>}
+      <details><summary>How questions work</summary><p>Questions use the full report. Dates count back from the latest sale. Use exact product names. Follow-ups refer to the newest answer.</p></details>
+    </article>
+    <article className={styles.list}>
+      <h2><Lightbulb/> Suggested questions</h2>
+      {prompts.slice(0,workspace?4:3).map(q=><button key={q} disabled={pending} onClick={()=>draft(q)}>{q}<ArrowUpRight/></button>)}
+    </article>
+    {!!turns.length&&<article className={styles.list}>
+      <h2><History/> Recent questions</h2>
+      <p>{saved?"Private history · Latest 20":"Temporary conversation"}</p>
+      <div className={styles.history}>{turns.map(t=><button key={t.id} aria-current={current===t} onClick={()=>{select(t.id);window.scrollTo(0,0)}}>{t.question}</button>)}</div>
+      <button className={styles.clear} disabled={pending} onClick={()=>confirm.current.showModal()}><Trash2/> Clear history</button>
+    </article>}
+   </div>
     <dialog ref={confirm} aria-label="Clear conversation">
       <section><h2>Clear your history for this report?</h2><button className="close" aria-label="Close" onClick={()=>confirm.current.close()}><X/></button></section>
       <p>This removes all your saved questions for this report.</p>

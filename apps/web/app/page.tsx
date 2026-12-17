@@ -27,7 +27,7 @@ import {
   Store,
   Menu,
   X,
-  ChevronRight,
+
   Download,
   CircleHelp,
   CalendarDays,
@@ -383,6 +383,8 @@ function Dashboard({ account }: { account: Account }) {
 
   const [view, go] = useState(0),
     [mini, collapse] = useState(false);
+  const title = ["Sales overview", "Sales trends", "Products", "Categories", "Knowledge", "Business copilot", "Business simulation"][view];
+  useEffect(() => { document.title = title + " · Vyntora" }, [title]);
   const drawer = useRef<HTMLDialogElement>(null),
     help = useRef<HTMLDialogElement>(null);
   const by = ["product", "day", "product", "category"][view] as
@@ -575,9 +577,7 @@ function Dashboard({ account }: { account: Account }) {
           >
             <Menu />
           </button>
-          <span>Analytics</span>
-          <ChevronRight />
-          {sections[view]}
+          <h1>{title}</h1>
           <small>
             {space ? space.role : file ? "Temporary import" : "Demo data"}
           </small>
@@ -614,7 +614,7 @@ function Dashboard({ account }: { account: Account }) {
             <>
               <section>
                 <div>
-                  <h1>{view ? sections[view] : "Sales overview"}</h1>
+                  <strong className="reportName">{file || (space ? "Workspace sales" : "Nova Retail")}</strong>
                   <p>
                     {rows.length
                       ? pretty(rows[0].day) +

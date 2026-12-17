@@ -25,6 +25,7 @@ const errors = {
 };
 
 export default function Voice({
+  children,
   onQuestion,
   pending,
   reply,
@@ -249,11 +250,12 @@ export default function Voice({
             Read aloud
           </button>
         )}
+        {children}
       </div>
       <small>
         {automatic
-          ? "Auto · Speak sends one recording to Google Gemini after a pause or 28 seconds. Stop cancels capture. Replies play aloud."
-          : "Browser voice · One question sends automatically. Your browser may process speech online. Replies play aloud."}
+          ? "Auto language · Audio goes to Gemini after a pause or 28s. Stop cancels. Replies play aloud."
+          : "Voice auto-sends and reads replies aloud. Your browser may process audio online."}
         {!workspace &&
           " Sign in and select a workspace for automatic language detection."}
       </small>

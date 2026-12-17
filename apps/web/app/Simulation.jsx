@@ -165,7 +165,7 @@ export default function Simulation({ data, file, workspace, state, update }) {
     <div className={s.root}>
       <section>
         <div>
-          <h1>Business simulation</h1>
+
           <p>
             {file || "Nova Retail"} · {data[0].day} – {data.at(-1).day} · Full
             report
