@@ -18,8 +18,8 @@ function Logo(){return <a className="logo" href="/"><img src="/mark.svg" alt=""/
 function Header(){
  const [open,set]=state(false)
  return <header><Logo/>{demo?<><small>Interactive demo</small><a className="btn" href="/">Back to site <ArrowRight/></a></>:<>
- <nav className={open?"open":""} onClick={()=>set(false)}><a href="#product">Product</a><a href="#how">How it works</a><a href="#security">Security</a><a href="#faq">FAQ</a></nav>
- <div className="actions"><a className="login" href={beta+"/login"}>Sign in</a><a className="btn" href="/demo/">Try live demo <ArrowRight/></a><button className="mobile" aria-label="Toggle navigation" aria-expanded={open} onClick={()=>set(!open)}>{open?<X/>:<Menu/>}</button></div></>}</header>
+ <nav className={open?"open":""} onClick={()=>set(false)}><a href="#product">Product</a><a href="#how">How it works</a><a href="#security">Security</a><a href="#faq">FAQ</a><a className="mobile" href={beta+"/login"}>Sign in</a><a className="mobile" href="/demo/">Try live demo</a></nav>
+ <div className="actions"><a className="login" href={beta+"/login"}>Sign in</a><a className="btn desktop-demo" href="/demo/">Try live demo <ArrowRight/></a><a className="btn mobile-signup" href={beta+"/signup"}>Sign up <ArrowRight/></a><button className="mobile" aria-label="Toggle navigation" aria-expanded={open} onClick={()=>set(!open)}>{open?<X/>:<Menu/>}</button></div></>}</header>
 }
 function Waves(){return <svg className="waves" viewBox="0 0 1500 600" preserveAspectRatio="none" aria-hidden="true">
  <defs><linearGradient id="ink"><stop stopColor="#77baff"/><stop offset=".42" stopColor="#5864ff"/><stop offset="1" stopColor="#bd79ff"/></linearGradient></defs>
