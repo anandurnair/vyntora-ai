@@ -45,6 +45,7 @@ export async function POST(request:Request){
         toolConfig:{functionCallingConfig:{mode:"ANY",allowedFunctionNames:["analyze_report"]}}
       })
     })
+    const started=Date.now()
     let res=await generate(model)
     // Only retry a missing Flash model, never a quota or authorization failure.
     if(res.status===404 && model.includes("-flash")){
@@ -71,6 +72,21 @@ export async function POST(request:Request){
       }else{
         return error("Gemini model "+model+" was not found and model discovery returned HTTP "+catalog.status+". Check Google AI Studio.",502)
       }
+    }
+    // Retry only a transient outage, once, and respect Google's Retry-After.
+    if(res.status===503){
+      const retry=res.headers.get("retry-after")
+      const delay=retry===null ? 1000+Math.random()*500 :
+        /^\d+$/.test(retry) ? Number(retry)*1000 : Math.max(0,Date.parse(retry)-Date.now())
+      if(delay<=3000 && Date.now()-started+delay<10000){
+        await res.body?.cancel()
+        await new Promise(resolve=>setTimeout(resolve,delay))
+        if(!request.signal.aborted){
+          stage="retrying "+model+" after HTTP 503"
+          res=await generate(model)
+        }
+      }
+      if(res.status===503)return error("Gemini model "+model+" is temporarily unavailable (503). Try again later.",503)
     }
     if(!res.ok){
       // Never forward Google's raw response as it can contain sensitive data.

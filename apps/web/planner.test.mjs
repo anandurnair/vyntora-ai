@@ -60,3 +60,20 @@ assert.equal(signals.size,3)
 assert.equal(retry.status,504)
 assert.match((await retry.json()).error,/retrying with gemini-3-flash/)
 console.log('Model cache, independent timeouts and retry diagnostics passed')
+
+process.env.VYNTORA_GEMINI_MODEL='test-model'
+for(const [initial,retryAfter,next,expectedCalls] of [[503,'0',200,2],[503,'0',503,2],[503,'60',503,1],[429,'0',429,1]]){
+  let attempts=0
+  global.fetch=async url=>{
+    if(String(url).includes('supabase.co'))return Response.json({id:'tester'})
+    const status=++attempts===1?initial:next
+    const functionCall={name:'analyze_report',args:{metric:'profit'}}
+    return Response.json(status===200?{candidates:[{content:{parts:[{functionCall}]}}]}:{},
+      {status,headers:{'Retry-After':retryAfter}})
+  }
+  const result=await POST(request())
+  assert.equal(attempts,expectedCalls)
+  assert.equal(result.status,next)
+  if(next===200)assert.equal((await result.json()).metric,'profit')
+}
+console.log('Transient recovery, retry limit, backoff and quota tests passed')
