@@ -35,6 +35,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import {snapshot,topic,advice} from "./business.mjs";
+import Business from "./Business";
 import { db } from "./Workspace";
 import { detect, localScenario, wantsScenario } from "./languages.mjs";
 import { plan, formatValue } from "./insights.mjs";
@@ -182,6 +184,9 @@ export default function Copilot({
   onSimulate,
   onImport,
 }) {
+  const summary = useMemo(()=>snapshot(data),[data]);
+  const [profile,setProfile] = useState({});
+  const [sharing,setSharing] = useState({});
   const historyDialog = useRef(null);
   const [thread, select] = useState(""),
     [search, find] = useState(""),
@@ -312,12 +317,28 @@ export default function Copilot({
     setPending(true);
     setNotice("");
     const warnings = [];
+    const focus = !hypothetical && topic(normalized,local,context[0]?.params.focus);
+    let source = null;
     try {
+      if (docs && !hypothetical) {
+        try { source = await evidence(workspace,question); }
+        catch(e){ source = {answer:"Document search unavailable. "+e.message}; }
+      }
+      const shared = {};
+      if (gemini && !hypothetical) {
+        if (sharing.sales && summary) shared.sales = summary;
+        if (sharing.profile && Object.values(profile).some(Boolean)) shared.profile = profile;
+        if (sharing.docs && docs && source?.hits?.length)
+          shared.passages = source.hits.slice(0,3).map((h,i)=>({id:i+1,text:h.passage.slice(0,600)}));
+      }
+      const grounded = !!(Object.keys(shared).length && (focus || (!local.chat && !local.metric && (!local.docs || shared.passages))));
+      const useLocal = focus && !grounded && (summary || Object.values(profile).some(Boolean));
       let suggestion = {},
         engine = "Local analysis";
       if (
         gemini &&
-        (!local.chat || (local.advice && !docs)) &&
+        !useLocal &&
+        (grounded || !local.chat || (local.advice && !docs)) &&
         !(previous && local.follow && !hypothetical)
       ) {
         try {
@@ -326,14 +347,15 @@ export default function Copilot({
           } = await db.auth.getSession();
           if (!session) throw Error("Sign in again.");
           const conversational =
-            !hypothetical && !docs && canUseChat(normalized, local);
+            grounded || (!hypothetical && !docs && canUseChat(normalized, local));
           suggestion = await post(
             "/planner",
             {
               question,
               kind: hypothetical ? "scenario" : "analysis",
               stream: conversational,
-              context: conversational ? chatContext(context) : [],
+              business: grounded ? shared : undefined,
+              context: conversational ? chatContext(context,grounded ? Object.keys(shared) : []) : [],
             },
             { Authorization: "Bearer " + session.access_token },
             stream,
@@ -344,6 +366,13 @@ export default function Copilot({
         }
       }
       let params = plan(question, previous?.params, suggestion);
+      if (grounded && suggestion.chat) {
+        params = {chat:suggestion.chat,shared:Object.keys(shared)};
+      } else if (focus && (summary || Object.values(profile).some(Boolean))) {
+        params = {chat:advice(summary,profile,focus,!!context[0]?.params.focus),shared:["local"]};
+        suggestion = {};
+      }
+      if (focus) params.focus = focus;
       if (hypothetical || suggestion.scenario) {
         const scenario =
           suggestion.scenario?.params || localScenario(normalized);
@@ -370,8 +399,8 @@ export default function Copilot({
       else if (docs && !params.scenario) params.docs = true;
       if (params.follow) params.scope = previous?.report.scope || [];
       const report = project(data, question, params);
-      let source = null;
-      if (params.docs) {
+      if (source && params.chat) params.docs = true;
+      if (params.docs && !source) {
         try {
           source = await evidence(workspace, question);
         } catch (e) {
@@ -451,6 +480,7 @@ export default function Copilot({
           </button>
         )}
         <div className={styles.tools}>
+          <Business {...{workspace,summary,profile,setProfile,sharing,setSharing,pending}}/>
           <button
             className="secondary"
             disabled={pending}
@@ -747,7 +777,7 @@ export default function Copilot({
           {gemini && (
             <small>
               Gemini receives your question and up to four prior Gemini chat
-              exchanges.
+              exchanges. {Object.values(sharing).some(Boolean) ? "Advice sharing enabled · "+[sharing.sales&&"sales summary",sharing.profile&&"profile",sharing.docs&&docs&&"excerpts"].filter(Boolean).join(", ") : "Business data stays local. Use Business context to share."}
             </small>
           )}
         </form>

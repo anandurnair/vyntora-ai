@@ -10,9 +10,9 @@ export function groupChats(turns,search=""){
  return [...chats].filter(([,items])=>items.some(t=>(t.question+" "+(t.params.chat||"")).toLowerCase().includes(search.trim().toLowerCase())))
 }
 
-export function chatContext(turns){
+export function chatContext(turns,allowed=[]){
  // Only text previously exchanged with Gemini in this chat. Exclude workspace answers.
- return turns.filter(t=>t.params.chat&&t.engine?.startsWith("Gemini")&&!t.params.docs)
+ return turns.filter(t=>t.params.chat&&t.engine?.startsWith("Gemini")&&!t.params.docs&&(!t.params.shared||t.params.shared.every(k=>allowed.includes(k))))
    .slice(0,4).reverse().map(t=>({question:t.question,answer:t.params.chat}))
 }
 

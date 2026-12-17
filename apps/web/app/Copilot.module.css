@@ -101,3 +101,13 @@
 .prose pre { overflow-x: auto; }
 .prose > :first-child { margin-top: 0; }
 .prose > :last-child, .prose li > :last-child { margin-bottom: 0; }
+.business {display:grid;gap:12px;overflow-wrap:anywhere}
+.business label {font-size:14px;display:flex;align-items:center;gap:9px}
+.business label:has(input:not([type])) {display:grid;gap:5px}
+.business input:not([type]) {width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;background:transparent;color:inherit}
+.business input[type=checkbox] {width:17px;height:17px;margin:0}
+.business small {color:var(--muted);line-height:1.5}
+.business details {font-size:13px}
+.business input {position:static;opacity:1;height:auto;cursor:text;min-width:0}
+.business input[type=checkbox] {cursor:pointer;flex:none}
+.business {max-height:68dvh;overflow:auto;padding:5px}
