@@ -1,0 +1,40 @@
+{
+  "rewrites": [
+    {
+      "source": "/login",
+      "destination": "https://vyntora-ai.vercel.app/login"
+    },
+    {
+      "source": "/signup",
+      "destination": "https://vyntora-ai.vercel.app/signup"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "https://vyntora-ai.vercel.app/dashboard"
+    },
+    {
+      "source": "/profile",
+      "destination": "https://vyntora-ai.vercel.app/profile"
+    },
+    {
+      "source": "/forgot",
+      "destination": "https://vyntora-ai.vercel.app/forgot"
+    },
+    {
+      "source": "/reset",
+      "destination": "https://vyntora-ai.vercel.app/reset"
+    },
+    {
+      "source": "/planner",
+      "destination": "https://vyntora-ai.vercel.app/planner"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://vyntora-ai.vercel.app/api/:path*"
+    },
+    {
+      "source": "/_next/:path*",
+      "destination": "https://vyntora-ai.vercel.app/_next/:path*"
+    }
+  ]
+}

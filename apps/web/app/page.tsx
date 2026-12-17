@@ -175,6 +175,7 @@ import DataPage from "./DataPage"
 import {
   Accounts,
   AccountButton,
+  workspaceFetch,
   db,
   Snapshots,
   type Account,
@@ -226,7 +227,7 @@ function Dashboard({ account }: { account: Account }) {
   };
   const [metrics, updateMetrics] = useState<KPI[]>([]);
   async function analyze(input: Row[], signal: AbortSignal): Promise<KPI[]> {
-    const response = await fetch("/api/analytics", {
+    const response = await workspaceFetch("/api/analytics", {
       method: "POST",
       signal,
       headers: { "Content-Type": "application/json" },
@@ -282,7 +283,7 @@ function Dashboard({ account }: { account: Account }) {
         return;
       }
       if(!f)return;
-      const res = await fetch("/api/import", {
+      const res = await workspaceFetch("/api/import", {
         signal: task.signal,
         method: "POST", body: f,
       });

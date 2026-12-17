@@ -37,7 +37,7 @@ import {
 } from "lucide-react";
 import {snapshot,topic,advice} from "./business.mjs";
 import Business from "./Business";
-import { db } from "./Workspace";
+import { db, workspaceFetch } from "./Workspace";
 import { detect, localScenario, wantsScenario } from "./languages.mjs";
 import { plan, formatValue } from "./insights.mjs";
 import styles from "./Copilot.module.css";
@@ -62,7 +62,7 @@ const prompts = [
 ];
 
 async function post(path, body, headers = {}, progress) {
-  const res = await fetch(path, {
+  const res = await (path.startsWith("/api/") ? workspaceFetch : fetch)(path, {
     method: "POST",
     signal: AbortSignal.timeout(path==="/planner"?85000:30000),
     headers: { "Content-Type": "application/json", ...headers },

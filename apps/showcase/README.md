@@ -1,5 +1,7 @@
-# Vyntora public showcase
+# Vyntora public site
 
-The standalone public landing page and interactive demo use sample records and the web app’s local simulation and sales logic. No account or environment variables are needed. The private beta links in main.jsx point to a protected deployment.
+Run npm ci in apps/web, then npm ci and npm run build in apps/showcase. Deploy vercel.json with the generated public directory to the Vercel project vyntora. The demo uses sample data only.
 
-Run npm ci in apps/web first, then npm ci and npm run build here. Serve public as the site root. Publish only that directory to the Vercel project vyntora. The protected application uses a separate project named vyntora-ai. Deployments are manual.
+Deploy apps/web to the vyntora-ai production project first. The public site proxies account, dashboard, Next assets and server routes to that project's production alias. The server validates Supabase bearer tokens before forwarding processing requests to Render.
+
+In Supabase Authentication URL Configuration, allow https://vyntora-azure.vercel.app/dashboard and https://vyntora-azure.vercel.app/reset. Use https://vyntora-azure.vercel.app/dashboard as the production Site URL. Keep localhost entries separately for development. Check both email links in a clean browser before launch.

@@ -2,7 +2,7 @@
 import {Paged} from "./Pagination"
 import { useEffect, useRef, useState } from "react";
 import { FileText, Upload, Search, Trash2, BookOpen, X } from "lucide-react";
-import { db, type Account } from "./Workspace";
+import { db, workspaceFetch, type Account } from "./Workspace";
 
 type Chunk = { page: number; passage: string; embedding: number[] };
 type Doc = { id: string; filename: string; chunks?: Chunk[] };
@@ -15,7 +15,7 @@ type Result = {
   hits: Hit[];
 };
 async function api(action: string, body: BodyInit) {
-  const response = await fetch("/api/knowledge/" + action, {
+  const response = await workspaceFetch("/api/knowledge/" + action, {
     method: "POST",
     body,
   });

@@ -4,7 +4,7 @@ import {ArrowRight,ArrowUpRight,ArrowUp,ArrowDown,Play,Sparkles,ChartNoAxesCombi
 import {baseline,simulate,defaults} from "../web/app/simulation.mjs"
 import {analyze,plan,formatValue} from "../web/app/insights.mjs"
 const demo=location.pathname.startsWith("/demo")
-const beta="https://vyntora-rglxg8zqq-anandurnair20-3645.vercel.app"
+const beta=""
 const products=[["Arc headphones",3490,1930],["Orbit watch",4490,2250],["Beam lamp",1890,960],["Halo speaker",2690,1590]]
 const rows=Array.from({length:60},(_,i)=>products.map(([product,p,c],j)=>({
  product,price:p*100,cost:c*100,category:["Audio","Wearables","Lighting","Audio"][j],day:new Date(Date.UTC(2026,5,i-29)).toISOString().slice(0,10),
@@ -19,7 +19,7 @@ function Header(){
  const [open,set]=state(false)
  return <header><Logo/>{demo?<><small>Interactive demo</small><a className="btn" href="/">Back to site <ArrowRight/></a></>:<>
  <nav className={open?"open":""} onClick={()=>set(false)}><a href="#product">Product</a><a href="#how">How it works</a><a href="#security">Security</a><a href="#faq">FAQ</a><a className="mobile" href={beta+"/login"}>Sign in</a><a className="mobile" href="/demo/">Try live demo</a></nav>
- <div className="actions"><a className="login" href={beta+"/login"}>Sign in</a><a className="btn desktop-demo" href="/demo/">Try live demo <ArrowRight/></a><a className="btn mobile-signup" href={beta+"/signup"}>Sign up <ArrowRight/></a><button className="mobile" aria-label="Toggle navigation" aria-expanded={open} onClick={()=>set(!open)}>{open?<X/>:<Menu/>}</button></div></>}</header>
+ <div className="actions"><a className="login" href={beta+"/login"}>Sign in</a><a className="btn desktop-demo" href="/signup">Sign up <ArrowRight/></a><a className="btn mobile-signup" href={beta+"/signup"}>Sign up <ArrowRight/></a><button className="mobile" aria-label="Toggle navigation" aria-expanded={open} onClick={()=>set(!open)}>{open?<X/>:<Menu/>}</button></div></>}</header>
 }
 function Waves(){return <svg className="waves" viewBox="0 0 1500 600" preserveAspectRatio="none" aria-hidden="true">
  <defs><linearGradient id="ink"><stop stopColor="#77baff"/><stop offset=".42" stopColor="#5864ff"/><stop offset="1" stopColor="#bd79ff"/></linearGradient></defs>
@@ -85,11 +85,11 @@ return <><Header/><main>
 <a className="btn" href="/demo/#Simulation">Try the simulator <ArrowRight/></a></section>
 <section className="block" id="security"><ShieldCheck/><h2>You choose what to share.</h2><p>The public demo runs in your browser with fictional data. In the private workspace, you control whether Gemini receives a sales summary, your profile or selected document excerpts. Voice questions send audio to Gemini.</p></section>
 <section className="block" id="faq"><h2>Frequently asked questions</h2>{[
-["Do I need an account?","No. The interactive demo is open to everyone. Access to the full workspace and account creation is limited to invited beta users."],
-["Does the demo use live AI?","The demo answers supported questions using the same local sales calculations as the full app. Gemini, voice, saved chats and document search are available in the private beta."],
+["Do I need an account?","No. The interactive demo is open to everyone. Create an account to import your own reports and save your workspace."],
+["Does the demo use live AI?","The demo answers supported questions using the same local sales calculations as the full app. Gemini, voice, saved chats and document search require a workspace. Gemini and voice also require AI access."],
 ["Can I upload my own data?","Only in a private workspace. The demo uses a fixed sample report and resets when you reload."],
 ["Are simulations forecasts?","No. They show the effect of the assumptions you choose and do not predict customer demand."]].map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</section>
 <section className="block end"><h2>Explore Vyntora firsthand.</h2><a className="btn" href="/demo/">Try live demo <ArrowRight/></a></section></main>
-<footer><Logo/><a href={beta+"/signup"}>Invited beta users · Sign up <ArrowUpRight/></a></footer></>}
+<footer><Logo/><a href={beta+"/signup"}>Create an account <ArrowUpRight/></a></footer></>}
 function Demo(){return <><Header/><main className="demo"><h1>Nova Retail</h1><p>Fictional sales through 30 June 2026 · No account or uploads needed</p><Board/></main></>}
 createRoot(document.querySelector("#root")).render(demo?<Demo/>:<Site/>)

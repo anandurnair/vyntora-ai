@@ -20,6 +20,15 @@ const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 export const db = url && key ? createClient(url, key) : null;
 
+export async function workspaceFetch(path: string, options: RequestInit) {
+  if (!db || !path.startsWith("/api/")) throw Error("Workspace unavailable.")
+  const {data:{session}} = await db.auth.getSession()
+  if (!session) throw Error("Sign in again to continue.")
+  const headers = new Headers(options.headers)
+  headers.set("Authorization", "Bearer " + session.access_token)
+  return fetch(path, {...options,headers,redirect:"error"})
+}
+
 type Space = { id: string; name: string; role: string };
 export type Account = {
   space: Space;
@@ -46,8 +55,8 @@ export function Accounts({
   const lastUser = useRef("");
   function route(next: string, replace = false) {
     const path =
-      next === "home"
-        ? "/"
+      next === "home" || next === "create-first"
+        ? "/dashboard"
         : "/" +
           (["login", "signup", "forgot", "reset"].includes(next)
             ? next
@@ -61,7 +70,7 @@ export function Accounts({
   useEffect(() => {
     function read() {
       const page = location.pathname.slice(1);
-      change(page === "profile" ? "settings" : page || "home");
+      change(page === "profile" ? "settings" : page === "dashboard" ? "home" : page || "home");
       notify("");
       reveal(false);
     }
@@ -71,8 +80,10 @@ export function Accounts({
   }, []);
   useEffect(() => {
     if (!ready || !db) return;
-    if (!user && !["login", "signup", "forgot"].includes(mode))
+    if (!user && !["login", "signup", "forgot"].includes(mode)) {
       route("login", true);
+      if (mode === "reset") notify("This reset link is invalid or expired. Request a new one.");
+    }
     if (
       user &&
       mode !== "reset" &&
@@ -111,7 +122,10 @@ export function Accounts({
         list([]);
         setProfile("");
       }
-      if (event === "SIGNED_OUT") route("login", true);
+      if (event === "SIGNED_OUT") {
+        fail(false);
+        route("login", true);
+      }
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -196,7 +210,7 @@ export function Accounts({
             ? await db.auth.signUp({
                 ...credentials,
                 options: {
-                  emailRedirectTo: location.origin,
+                  emailRedirectTo: location.origin + "/dashboard",
                   data: { full_name: value("name") },
                 },
               })

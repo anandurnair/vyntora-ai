@@ -3,6 +3,19 @@ const paths = new Set(["import","analytics","knowledge/index","knowledge/query",
 export async function POST(request: Request, ctx: {params: Promise<{path:string[]}>}) {
   const path = (await ctx.params).path.join("/")
   if (!paths.has(path)) return Response.json({detail:"Unknown endpoint."},{status:404})
+  const token = request.headers.get("authorization")
+  const unauthenticated = () => Response.json({detail:"Sign in again to continue."},{status:401})
+  if (!token?.match(/^Bearer [^ ]+$/i)) return unauthenticated()
+  try {
+    const auth = await fetch(process.env.NEXT_PUBLIC_SUPABASE_URL+"/auth/v1/user", {
+      headers:{apikey:process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,Authorization:token},
+      cache:"no-store",redirect:"error",signal:AbortSignal.timeout(8000)
+    })
+    if (auth.status>=500 || auth.status===429) throw Error()
+    if (!auth.ok || !(await auth.json()).id) return unauthenticated()
+  } catch {
+    return Response.json({detail:"Authentication unavailable. Please retry."},{status:503})
+  }
   const origin = process.env.API_URL || "http://127.0.0.1:8135"
   const key = process.env.VYNTORA_API_SECRET
   if ((process.env.VERCEL && !key) || (key && !origin.startsWith("https://") && !origin.startsWith("http://127.0.0.1:"))) {
