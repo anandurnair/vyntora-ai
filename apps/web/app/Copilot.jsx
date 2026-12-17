@@ -96,7 +96,7 @@ export default function Copilot({data,workspace,batch,file,light}){
           const {data:{session}}=await db.auth.getSession()
           if(!session)throw Error("Sign in again.")
           suggestion=await post("/planner",{question},{Authorization:"Bearer "+session.access_token})
-          engine="Gemini planner"
+          engine="Gemini planner · "+suggestion.model
         }catch(e){warnings.push(e.message+" Using local analysis.")}
       }
       const params=plan(question,turns[0]?.params,suggestion)

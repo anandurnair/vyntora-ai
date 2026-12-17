@@ -10,6 +10,7 @@ Object.assign(process.env,{
 for(const [status,expected] of [[400,'API key'],[403,'denied'],[404,'test-model'],[429,'quota'],[503,'503'],[200,'profit']]){
   global.fetch=async url=>{
     if(String(url).includes('supabase.co'))return Response.json({id:'tester'})
+    if(String(url).includes("models?"))return Response.json({models:[]})
     assert.ok(String(url).endsWith('/models/test-model:generateContent'))
     const functionCall={name:'analyze_report',args:{metric:'profit'}}
     return Response.json(status===200?{candidates:[{content:{parts:[{functionCall}]}}]}:
@@ -21,3 +22,23 @@ for(const [status,expected] of [[400,'API key'],[403,'denied'],[404,'test-model'
   assert.ok(!body.includes('private-value'))
 }
 console.log('6 planner checks passed')
+
+process.env.VYNTORA_GEMINI_MODEL="gemini-2.5-flash"
+let calls=0
+global.fetch=async (url,options)=>{
+  if(String(url).includes('supabase.co'))return Response.json({id:'tester'})
+  calls++
+  if(url.includes('2.5-flash:'))return Response.json({}, {status:404})
+  if(url.includes('models?')){
+    assert.equal(options.body,undefined)
+    return Response.json({models:['gemini-2.5-flash','gemini-9-pro','gemini-9-flash-image','gemini-flash-latest']
+      .map(id=>({name:'models/'+id,supportedGenerationMethods:['generateContent']}))})
+  }
+  assert.ok(url.endsWith('/gemini-flash-latest:generateContent'))
+  const functionCall={name:'analyze_report',args:{metric:'profit'}}
+  return Response.json({candidates:[{content:{parts:[{functionCall}]}}]})
+}
+const response=await POST(new Request('http://localhost/planner',{method:'POST',headers:{authorization:'Bearer test'},body:JSON.stringify({question:'Total profit?'})}))
+assert.equal((await response.json()).model,'gemini-flash-latest')
+assert.equal(calls,3)
+console.log("Flash discovery and retry passed")

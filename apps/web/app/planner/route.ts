@@ -4,7 +4,7 @@ import {createClient} from "@supabase/supabase-js"
 export async function POST(request:Request){
   const error=(message:string,status:number)=>Response.json({error:message},{status})
   const key=process.env.GEMINI_API_KEY?.trim()
-  const model=process.env.VYNTORA_GEMINI_MODEL?.trim().replace(/^models\//,"")
+  let model=process.env.VYNTORA_GEMINI_MODEL?.trim().replace(/^models\//,"")
   const users=(process.env.VYNTORA_PLANNER_USERS||"").split(",").map(id=>id.trim())
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL
   const publishable=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
@@ -27,15 +27,40 @@ export async function POST(request:Request){
     },required:["metric","documents"]
   }
   try{
-    const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{
+    const base="https://generativelanguage.googleapis.com/v1beta/models"
+    const signal=AbortSignal.timeout(25000)
+    const generate=(name:string)=>fetch(base+"/"+name+":generateContent",{
       method:"POST",headers:{"x-goog-api-key":key,"Content-Type":"application/json"},
-      cache:"no-store",signal:AbortSignal.timeout(25000),
+      cache:"no-store",signal,
       body:JSON.stringify({
         contents:[{role:"user",parts:[{text:body.question}]}],
         tools:[{functionDeclarations:[{name:"analyze_report",description:"Choose a supported sales metric and optional document retrieval. Use none when no sales metric applies. Set documents for policies, contracts or targets.",parameters}]}],
         toolConfig:{functionCallingConfig:{mode:"ANY",allowedFunctionNames:["analyze_report"]}}
       })
     })
+    let res=await generate(model)
+    // Only retry a missing Flash model, never a quota or authorization failure.
+    if(res.status===404 && model.includes("-flash")){
+      const catalog=await fetch(base+"?pageSize=1000",{
+        headers:{"x-goog-api-key":key},cache:"no-store",signal
+      })
+      if(catalog.ok){
+        const {models=[]}=await catalog.json()
+        const candidates:string[]=models
+          .filter((m:any)=>m.supportedGenerationMethods?.includes("generateContent"))
+          .map((m:any)=>String(m.name).replace(/^models\//,""))
+          .filter((id:string)=>id!==model && /^gemini-(?:[0-9]+(?:[.][0-9]+)?-)?flash(?:-lite)?(?:-latest|-preview(?:-[0-9-]+)?)?$/.test(id))
+          .filter((id:string)=>!model.includes("flash-lite")||id.includes("flash-lite"))
+        const priority=(id:string)=>(id.includes("preview")?4:0)+(id.includes("lite")?2:0)+(id.endsWith("latest")?0:1)
+        candidates.sort((a,b)=>priority(a)-priority(b)||b.localeCompare(a,"en",{numeric:true}))
+        if(candidates.length){
+          model=candidates[0]
+          res=await generate(model)
+        }
+      }else{
+        return error("Gemini model "+model+" was not found and model discovery returned HTTP "+catalog.status+". Check Google AI Studio.",502)
+      }
+    }
     if(!res.ok){
       // Never forward Google's raw response as it can contain sensitive data.
       const failure=(await res.json().catch(()=>null))?.error
@@ -52,6 +77,7 @@ export async function POST(request:Request){
     if(call?.name!=="analyze_report"||!call.args)return error("Gemini did not return an analysis plan. Try rephrasing the question.",502)
     const {metric,group,days,documents,rank}=call.args
     return Response.json({
+      model,
       metric:["revenue","profit","units","margin"].includes(metric)?metric:null,
       group:["category","day","product"].includes(group)?group:null,
       days:[0,7,30,90,-1].includes(days)?days:null,
