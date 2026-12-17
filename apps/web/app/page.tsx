@@ -2,7 +2,7 @@
 import Knowledge from "./Knowledge";
 import Copilot from "./Copilot";
 import Simulation from "./Simulation";
-import { BookOpen, Sparkles, SlidersHorizontal } from "lucide-react";
+import { IndianRupee, ChartNoAxesCombined, Percent, BookOpen, Sparkles, SlidersHorizontal } from "lucide-react";
 import Picker from "./Picker";
 import { useEffect, useState, useRef } from "react";
 import {
@@ -670,10 +670,11 @@ function Dashboard({ account }: { account: Account }) {
               ) : (
                 <>
                   <div className="stats">
-                    {["Revenue","Gross profit","Gross margin","Units sold"].map(
-                      (name, i) => (
+                    {([["Revenue", IndianRupee], ["Gross profit", ChartNoAxesCombined],
+                      ["Gross margin", Percent], ["Units sold", Package]] as const).map(
+                      ([name, Icon], i) => (
                         <article key={name}>
-                          <div className="key">{name}</div>
+                          <div className="key"><Icon color={colors[i]} aria-hidden="true" />{name}</div>
                           <b>
                             {
                               [
