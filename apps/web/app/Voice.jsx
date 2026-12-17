@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, Volume2 } from "lucide-react";
+import { record } from "./record";
 import { detect } from "./languages.mjs";
 import styles from "./Voice.module.css";
 
@@ -23,8 +24,15 @@ const errors = {
   "language-not-supported": "This language is unavailable on this device.",
 };
 
-export default function Voice({ onQuestion, pending, reply, turn, limit }) {
-  const [lang, select] = useState("en-IN"),
+export default function Voice({
+  onQuestion,
+  pending,
+  reply,
+  turn,
+  limit,
+  workspace,
+}) {
+  const [lang, select] = useState("auto"),
     [mode, setMode] = useState(""),
     [status, say] = useState("");
   const mic = useRef(null),
@@ -92,6 +100,37 @@ export default function Voice({ onQuestion, pending, reply, turn, limit }) {
     played.add(turn);
     if (!document.hidden) read(reply);
   }, [turn, reply]);
+  const automatic = !!workspace && lang === "auto";
+  const [fallback, setFallback] = useState(false);
+  function autoListen() {
+    stop();
+    setFallback(false);
+    const failed = (message) => {
+      stop(message + " Try browser voice or type instead.");
+      setFallback(true);
+    };
+    if (
+      !navigator.mediaDevices?.getUserMedia ||
+      !window.MediaRecorder ||
+      !window.OfflineAudioContext
+    ) {
+      failed("Automatic recording is unavailable in this browser.");
+      return;
+    }
+    setMode("Starting microphone");
+    mic.current = record(
+      setMode,
+      (result) => {
+        if (result.query.length > limit || result.transcript.length > limit) {
+          failed("Try a shorter question.");
+          return;
+        }
+        stop();
+        latest.current(result.query, result);
+      },
+      failed,
+    );
+  }
   function listen() {
     stop();
     const Recognition =
@@ -105,7 +144,7 @@ export default function Voice({ onQuestion, pending, reply, turn, limit }) {
     try {
       const recognizer = new Recognition();
       mic.current = recognizer;
-      recognizer.lang = lang;
+      recognizer.lang = lang === "auto" ? navigator.language || "en-IN" : lang;
       recognizer.interimResults = true;
       recognizer.continuous = false;
       recognizer.onresult = (e) => {
@@ -148,7 +187,9 @@ export default function Voice({ onQuestion, pending, reply, turn, limit }) {
           className="secondary"
           disabled={pending && !mode}
           aria-pressed={!!mode}
-          onClick={() => (mode ? stop("Stopped.") : listen())}
+          onClick={() =>
+            mode ? stop("Stopped.") : automatic ? autoListen() : listen()
+          }
         >
           {mode ? (
             <>
@@ -162,17 +203,41 @@ export default function Voice({ onQuestion, pending, reply, turn, limit }) {
             </>
           )}
         </button>
-        <select
-          aria-label="Microphone language"
-          disabled={!!mode || pending}
-          value={lang}
-          onChange={(e) => select(e.target.value)}
-        >
-          <option value="en-IN">English (India)</option>
-          <option value="ml-IN">മലയാളം</option>
-          <option value="hi-IN">हिन्दी</option>
-          <option value="ta-IN">தமிழ்</option>
-        </select>
+        {mode === "Recording" && (
+          <button type="button" onClick={() => mic.current?.finish()}>
+            Send now
+          </button>
+        )}
+        {fallback && automatic && !mode && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={pending}
+            onClick={listen}
+          >
+            Try browser voice
+          </button>
+        )}
+        <details>
+          <summary>Voice settings</summary>
+          <select
+            aria-label="Microphone language"
+            disabled={!!mode || pending}
+            value={lang}
+            onChange={(e) => {
+              select(e.target.value);
+              setFallback(false);
+            }}
+          >
+            <option value="auto">
+              {workspace ? "Auto · Gemini Audio" : "Browser default"}
+            </option>
+            <option value="en-IN">English (India)</option>
+            <option value="ml-IN">മലയാളം</option>
+            <option value="hi-IN">हिन्दी</option>
+            <option value="ta-IN">தமிழ்</option>
+          </select>
+        </details>
         {reply && !mode && (
           <button
             type="button"
@@ -186,9 +251,20 @@ export default function Voice({ onQuestion, pending, reply, turn, limit }) {
         )}
       </div>
       <small>
-        Speak sends one question automatically and reads the reply aloud. Your
-        browser may process speech online.
+        {automatic
+          ? "Auto · Speak sends one recording to Google Gemini after a pause or 28 seconds. Stop cancels capture. Replies play aloud."
+          : "Browser voice · One question sends automatically. Your browser may process speech online. Replies play aloud."}
+        {!workspace &&
+          " Sign in and select a workspace for automatic language detection."}
       </small>
+      {turn?.transcript && (
+        <small>
+          Heard “{turn.transcript}”{" "}
+          {turn.query !== turn.transcript && (
+            <> · Interpreted as “{turn.query}”</>
+          )}
+        </small>
+      )}
       <div role="status">
         {mode}
         {mode && status ? " · " : ""}

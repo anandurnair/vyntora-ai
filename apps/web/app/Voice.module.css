@@ -30,3 +30,16 @@
 .voice [role="status"] {
   color: var(--brand);
 }
+.voice details {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.voice summary {
+  cursor: pointer;
+  color: var(--brand);
+  font-weight: 550;
+}
+.voice details[open] select {
+  margin-top: 6px;
+}

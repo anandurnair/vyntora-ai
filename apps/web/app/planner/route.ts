@@ -4,7 +4,7 @@ import {createClient} from "@supabase/supabase-js"
 // Cache only the model mapping on this server, never requests or credentials.
 let replacement:{configured:string;name:string;expires:number}|undefined
 
-// Only the question leaves Vyntora. Gemini can request one read-only operation.
+import {readWav,audioPayload,decodeReply} from "./audio.mjs"
 export async function POST(request:Request){
   const error=(message:string,status:number)=>Response.json({error:message},{status})
   const key=process.env.GEMINI_API_KEY?.trim()
@@ -19,7 +19,10 @@ export async function POST(request:Request){
   const client=createClient(url,publishable,{auth:{persistSession:false,autoRefreshToken:false}})
   const {data:{user}}=await client.auth.getUser(token)
   if(!user||!users.includes(user.id))return error("Gemini is not enabled for this account.",403)
-  const body=await request.json().catch(()=>null)
+  const audio=request.headers.get("content-type")==="audio/wav"
+  const clip=audio?await readWav(request):null
+  if(audio&&!clip)return error("Record a clear question of up to 30 seconds.",400)
+  const body=audio?{question:"Transcribe"}:await request.json().catch(()=>null)
   if(typeof body?.question!=="string"||!body.question.trim()||body.question.length>500)
     return error("Invalid question.",400)
   const simulation=body.kind==="simulation"
@@ -56,7 +59,7 @@ export async function POST(request:Request){
     const generate=(name:string)=>fetch(base+"/"+name+":generateContent",{
       method:"POST",headers:{"x-goog-api-key":key,"Content-Type":"application/json"},
       cache:"no-store",signal:AbortSignal.timeout(40000),
-      body:JSON.stringify({
+      body:JSON.stringify(audio?audioPayload(clip!):{
         contents:[{role:"user",parts:[{text:body.question}]}],
         ...(simulation?{
           systemInstruction:{parts:[{text:"Respond entirely in "+languages[language][0]+". Explain this hypothetical business scenario in under 90 words. Use only the provided figures in INR. Distinguish gross profit from operating profit. Mention one risk and one specific next step. No markdown. No forecasts."}]},
@@ -122,6 +125,10 @@ export async function POST(request:Request){
       return error("Gemini returned HTTP "+res.status+". Try again later.",502)
     }
     const result=await res.json()
+    if(audio){
+      const transcript=decodeReply(result)
+      return transcript?Response.json({...transcript,model},{headers:{"Cache-Control":"no-store"}}):error("Could not understand the recording. Please repeat.",422)
+    }
     if(simulation){
       const explanation=result.candidates?.[0]?.content?.parts?.filter((p:any)=>!p.thought&&typeof p.text==="string").map((p:any)=>p.text).join(" ").trim()
       if(!explanation)return error("Gemini returned no explanation.",502)

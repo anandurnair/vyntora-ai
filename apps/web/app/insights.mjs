@@ -78,10 +78,12 @@ export function analyze(data,question,p){
   const lines=[labels[metric]+": "+fmt(total)+"."]
   if(points.length&&group!=="day"&&p.rank)
     lines.push((p.lowest?"Lowest":"Highest")+" "+labels[metric].toLowerCase()+": "+points[0].name+" ("+fmt(points[0].value)+").")
+  let priorValue=null
   if(days&&total!=null){
     const previous=selected.filter(r=>Date.parse(r.day)>=prior&&Date.parse(r.day)<lo)
     const before=aggregate(previous,metric)
     if(first<=prior&&previous.length&&before!=null){
+      priorValue=before
       const delta=total-before
       const change=metric==="margin"?Math.abs(delta).toFixed(1)+" percentage points":fmt(Math.abs(delta))
       lines.push("Prior period: "+fmt(before)+". "+(delta===0?"No change.":(delta>0?"Up ":"Down ")+change+"."))
@@ -99,5 +101,5 @@ export function analyze(data,question,p){
     const loss=values.filter(v=>v.value<0).sort((a,b)=>a.value-b.value)[0]
     if(loss)lines.push("Review pricing and unit costs for "+loss.name+" ("+fmt(loss.value)+" gross profit).")
   }
-  return {summary:lines.join(" "),scope:filter.slice(0,10),points,range,metric,caption:labels[metric]+" by "+group+(values.length>points.length?(group==="day"?" · latest 90 dates":" · first 6"):"")}
+  return {total,previous:priorValue,summary:lines.join(" "),scope:filter.slice(0,10),points,range,metric,caption:labels[metric]+" by "+group+(values.length>points.length?(group==="day"?" · latest 90 dates":" · first 6"):"")}
 }

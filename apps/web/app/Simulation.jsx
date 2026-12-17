@@ -108,7 +108,7 @@ export default function Simulation({ data, file, workspace, state, update }) {
       setNotice("No changes applied. " + languages[lang][4]);
       return;
     }
-    change(values, expenses, choice === "auto" ? lang : choice, source,voiceTurn);
+    change(values, expenses, choice === "auto" ? (voiceTurn?.language||lang) : choice, source,voiceTurn);
     setQuestion("");
   }
   function keep() {
@@ -245,7 +245,7 @@ export default function Simulation({ data, file, workspace, state, update }) {
             {pending ? "Working…" : "Apply"} <ArrowRight />
           </button>
         </form>
-        <Voice limit={300} pending={pending} turn={state?.voiceTurn}
+        <Voice workspace={workspace} limit={300} pending={pending} turn={state?.voiceTurn}
           onQuestion={(text,token)=>{setQuestion(text);apply(text,token)}}
           reply={after.safe?[labels[1],money(after.revenue),labels[2],money(after.gross),labels[3],display("margin",after.margin)].join(". "):""}/>
         <div className={s.buttons}>

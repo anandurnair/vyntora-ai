@@ -112,6 +112,12 @@ Run node app/languages.test.mjs in apps/web for multilingual scenarios and node 
 
 ### Voice questions
 
-Open Copilot or Simulation on localhost or HTTPS in a browser supporting Web Speech recognition. Choose English (India), Malayalam, Hindi or Tamil, press Speak and allow microphone access. Each tap captures one question. The final transcript submits automatically with the same workspace, history, document and Gemini settings as typed requests. Tap Stop before recognition finishes to discard the utterance, or during a reply to silence it. Use Read aloud to replay the latest result.
+Open Copilot or Simulation on localhost or HTTPS. In a signed-in workspace the default Speak action uses Gemini Audio with the same server model, API key and user allowlist as the planner. It works independently of the text planner toggle. Use a Gemini model supporting inline audio and structured JSON.
 
-The browser may send speech or text to its speech provider. Vyntora receives the transcript only and does not record audio. Check privacy requirements before using sensitive business information. Speech recognition and synthesized voices depend on browser, device, language and network. Mixed-language speech has no dedicated Manglish recognition locale. The microphone language controls transcription, not translation. Text input remains available.
+Speak captures one question. After a pause, Send now, or 28 seconds, the browser sends a mono 16 kHz WAV to the authenticated Next.js planner. Stop during recording discards the clip. Once sent, cancellation cannot recall it. Google receives the audio. Vyntora does not persist the recording. Saved report history can retain the English interpretation as a question. Never record sensitive conversations without permission.
+
+Gemini returns a transcript, language and English interpretation. Check these against the displayed assumptions. English, Malayalam, Hindi, Tamil and mixed Malayalam-English (Manglish) are supported for detection. Speech playback uses installed browser voices. Short spoken metric summaries and simulation results follow the detected language. The dashboard, detailed commentary and retrieved documents may remain in English. Browser support, microphone quality and accents affect results.
+
+Voice settings offers manual browser speech recognition. Guest mode defaults to browser recognition. If Gemini is unavailable, select Try browser voice and repeat the question. Browser speech services may process audio online. Type instead if microphone permission is unavailable.
+
+Run node planner.test.mjs on Node 24 for mocked transcription, authorization and size checks. To test live, ask for total revenue in Malayalam, then a price increase in Hindi without changing language settings.

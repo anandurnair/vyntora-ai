@@ -105,3 +105,30 @@ assert.equal((await (await multilingual("scenario","വില 10% കൂട്�
 assert.equal((await multilingual("scenario","വില 20% കൂട്ടിയാൽ")).status,422)
 assert.equal((await (await multilingual("simulation","scenario")).json()).explanation,"ലാഭം കൂടുന്നു")
 console.log("Multilingual tool checks passed")
+
+const {wav}=await import('./app/audio.mjs')
+const {spokenSummary}=await import('./app/spoken.mjs')
+const clip=wav(new Float32Array(16000))
+const audio=(body,auth=true)=>POST(new Request("http://localhost/planner",{method:"POST",headers:{"Content-Type":"audio/wav",...(auth?{authorization:"Bearer test"}:{})},body}))
+let uploads=0
+let detected={language:"ml",transcript:"വില 10% കൂട്ടിയാൽ",query:"Raise prices by 10%"}
+global.fetch=async(url,options)=>{
+ if(String(url).includes("supabase.co"))return Response.json({id:"tester"})
+ uploads++
+ const payload=JSON.parse(options.body)
+ const {mimeType,data}=payload.contents[0].parts[0].inlineData
+ assert.equal(mimeType,"audio/wav")
+ assert.deepEqual(Buffer.from(data,"base64"),Buffer.from(clip))
+ return Response.json({candidates:[{content:{parts:[{text:JSON.stringify(detected)}]}}]})
+}
+assert.equal((await audio(clip,false)).status,401)
+assert.equal((await audio(new ArrayBuffer(8000))).status,400)
+assert.equal((await audio(new ArrayBuffer(970000))).status,400)
+assert.equal(uploads,0)
+const transcript=await (await audio(clip)).json()
+assert.equal(transcript.language,"ml")
+assert.equal(transcript.query,detected.query)
+detected={language:"ml",transcript:"",query:""}
+assert.equal((await audio(clip)).status,422)
+assert.match(spokenSummary({voiceTurn:{language:"ml"},report:{metric:"profit",total:500},params:{}}),/ലാഭം/)
+console.log("Audio checks passed")
