@@ -1,6 +1,7 @@
 "use client";
 import Knowledge from "./Knowledge";
-import { BookOpen } from "lucide-react";
+import Copilot from "./Copilot";
+import { BookOpen, Sparkles } from "lucide-react";
 import Picker from "./Picker";
 import { useEffect, useState, useRef } from "react";
 import {
@@ -160,6 +161,7 @@ const sections = [
   "Products",
   "Categories",
   "Knowledge",
+  "Copilot",
 ];
 const itemIcons: Record<string, typeof Package> = {
   "Arc headphones": Headphones,
@@ -488,7 +490,7 @@ function Dashboard({ account }: { account: Account }) {
         </div>
       </div>
       <h3>Analytics</h3>
-      {[LayoutDashboard, ChartSpline, Package, ChartPie, BookOpen].map(
+      {[LayoutDashboard, ChartSpline, Package, ChartPie, BookOpen, Sparkles].map(
         (Icon, i) => (
           <button
             key={i}
@@ -587,7 +589,11 @@ function Dashboard({ account }: { account: Account }) {
           </button>
         </header>
         <main>
-          {view === 4 ? (
+          {view === 5 ? (
+            busy ? <p role="status">Loading report…</p> :
+              <Copilot key={batch || file || "demo"} data={data}
+                workspace={space?.id} batch={batch} file={file} light={light} />
+          ) : view === 4 ? (
             <Knowledge account={account} />
           ) : (
             <>
