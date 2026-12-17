@@ -1,3 +1,4 @@
+import {streamReply} from "../stream.mjs"
 import {languages,validatePlan} from "../languages.mjs"
 import {createClient} from "@supabase/supabase-js"
 
@@ -56,11 +57,15 @@ export async function POST(request:Request){
   let stage="generating a plan with "+model
   try{
     const base="https://generativelanguage.googleapis.com/v1beta/models"
-    const generate=(name:string)=>fetch(base+"/"+name+":generateContent",{
+    const streaming=body.stream===true&&!audio&&!simulation&&!onlyScenario
+    const context=streaming&&Array.isArray(body.context)?body.context.slice(-4).flatMap((item:any)=>
+      typeof item?.question==="string"&&typeof item?.answer==="string"?
+      [{role:"user",parts:[{text:item.question.slice(0,500)}]},{role:"model",parts:[{text:item.answer.slice(0,1800)}]}]:[]):[]
+    const generate=(name:string)=>fetch(base+"/"+name+(streaming?":streamGenerateContent?alt=sse":":generateContent"),{
       method:"POST",headers:{"x-goog-api-key":key,"Content-Type":"application/json"},
       cache:"no-store",signal:AbortSignal.timeout(40000),
       body:JSON.stringify(audio?audioPayload(clip!):{
-        contents:[{role:"user",parts:[{text:body.question}]}],
+        contents:[...context,{role:"user",parts:[{text:body.question}]}],
         ...(simulation?{
           systemInstruction:{parts:[{text:"Respond entirely in "+languages[language][0]+". Explain this hypothetical business scenario in under 90 words. Use only the provided figures in INR. Distinguish gross profit from operating profit. Mention one risk and one specific next step. No markdown. No forecasts."}]},
           generationConfig:{temperature:0.2}
@@ -125,7 +130,8 @@ export async function POST(request:Request){
       if(res.status===400)return error("Gemini rejected the request (400). Check model support for function calling and regional availability.",502)
       return error("Gemini returned HTTP "+res.status+". Try again later.",502)
     }
-    const result=await res.json()
+    const finish=(result:any)=>{
+
     if(audio){
       const transcript=decodeReply(result)
       return transcript?Response.json({...transcript,model},{headers:{"Cache-Control":"no-store"}}):error("Could not understand the recording. Please repeat.",422)
@@ -157,6 +163,9 @@ export async function POST(request:Request){
       days:[0,7,30,90,-1].includes(days)?days:null,
       documents:documents===true,rank:rank===true
     })
+    }
+    if(streaming && res.body && res.headers.get("content-type")?.includes("text/event-stream")) return streamReply(res.body,finish)
+    return finish(await res.json())
   }catch(e){
     if(e instanceof Error && e.name==="TimeoutError")return error("Gemini timed out while "+stage+". Retry the question.",504)
     return error("Could not reach Gemini or read its response. Check the Next.js server connection.",502)

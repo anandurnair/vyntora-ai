@@ -25,7 +25,7 @@ const errors = {
 };
 
 export default function Voice({
-  children, tools,
+  children, tools, speaker,
   onQuestion,
   pending,
   reply,
@@ -71,6 +71,7 @@ export default function Voice({
   useEffect(() => {
     if (pending && mode) stop();
   }, [pending]);
+  useEffect(()=>{if(speaker)speaker.current=read})
   function read(text) {
     stop();
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
@@ -193,7 +194,7 @@ export default function Voice({
         {!capture && tools}
         {capture && <strong data-capturing className={styles.live}><i/>{mode}</strong>}
         <div className={styles.right}>
-          {reply && !mode && <button aria-label="Read aloud" title="Read aloud" type="button" disabled={pending} onClick={()=>read(reply)}><Volume2/></button>}
+          {!speaker && reply && !mode && <button aria-label="Read aloud" title="Read aloud" type="button" disabled={pending} onClick={()=>read(reply)}><Volume2/></button>}
           {!mode && <button type="button" title="Voice settings" aria-label="Voice settings" onClick={()=>settings.current.showModal()}><SlidersHorizontal/></button>}
           <button type="button" disabled={pending&&!mode} aria-pressed={!!mode}
             aria-label={mode?"Stop":"Speak"} title={mode?"Stop":"Speak"}

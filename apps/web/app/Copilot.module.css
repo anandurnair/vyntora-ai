@@ -37,3 +37,43 @@
 @media(max-width:640px){.wrap{gap:12px}.start{padding:20px 0}.ideas{grid-template-columns:1fr;gap:8px}.ideas button{flex-direction:row;align-items:center;padding:10px 12px;justify-content:flex-start}.ideas button svg:last-child{position:static;margin-left:auto}.answer,.composer{padding:12px}.dock{position:static}.intro h2{max-width:300px;margin:auto}.top span{max-width:60%}}
 
 .blank{text-align:center;color:var(--muted);margin-top:16px}
+:global(main):has(>.wrap){padding-block:0}
+.wrap{height:calc(100dvh - 72px);min-height:0;gap:0}
+.top{flex:none;padding:14px 0;border-bottom:1px solid var(--line)}
+.top span{max-width:55%;font-weight:550}
+.tools,.actions,.author,.mine,.typing{display:flex;align-items:center;gap:8px}
+.tools button{min-height:36px}
+.feed{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 10px;scrollbar-width:thin;scrollbar-color:var(--line) transparent;display:flex;flex-direction:column}
+.feed>*{flex-shrink:0}
+.feed>.start{text-align:center;padding:24px 0}
+.start h2{font-size:clamp(25px,3vw,36px);letter-spacing:-.045em}
+.start h2 span{color:var(--brand)}
+.ideas{margin-top:30px}
+.exchange{padding:24px 0 8px}
+.mine{justify-content:flex-end;margin-bottom:20px}
+.mine>div{background:#354dcc;color:white;border-radius:19px 19px 4px 19px;padding:12px 17px;max-width:80%;white-space:pre-wrap;line-height:1.6;font-size:15px}
+.mine button,.actions button{color:var(--muted);background:none;padding:5px;min-height:32px;width:32px}
+.mine button:hover,.actions button:hover{color:var(--brand);background:var(--tint)}
+.actions{gap:1px;margin-top:8px}
+.actions svg,.mine svg{width:16px;height:16px}
+.answer{padding:0;max-width:90%}
+.author{font-weight:650;font-size:14px;margin-bottom:8px}
+.author svg{color:var(--brand)}
+.author small,.history small{color:var(--muted);font-weight:450;font-size:11px}
+.text{white-space:pre-wrap;font-size:15px;line-height:1.7}
+.answer article{margin-top:14px;padding:18px}
+.forecast>div{display:grid;grid-template-columns:1fr 1fr 1fr;font-size:13px;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+.forecast>div>:not(:first-child){text-align:right}
+.forecast>div>:last-child{color:var(--brand);font-weight:650}
+.forecast button{margin-top:8px}
+.dock{flex:none;position:relative;max-height:48dvh;overflow:auto;background:var(--bg);padding:10px 4px 16px}
+.composer textarea{min-height:44px;max-height:110px}
+.history>button{gap:4px;align-items:start;overflow-wrap:anywhere}
+.search{position:static;opacity:1;height:42px;cursor:text;border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:0 12px;color:var(--ink);margin-top:16px}
+.typing i{height:7px;width:7px;border-radius:50%;background:var(--brand);animation:pulse 1s infinite alternate}
+.typing i:nth-child(2){animation-delay:.2s}
+.typing i:last-child{animation-delay:.4s}
+@keyframes pulse{from{opacity:.25}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.typing i{animation:none}}
+@media(max-width:640px){.answer{max-width:100%}.feed{padding-inline:3px}.tools button{font-size:12px;padding:0 8px;gap:4px}.top span{font-size:12px;max-width:38%}.top{gap:4px;padding:9px 0}.answer article{padding:10px}.forecast>div{font-size:12px}.dock{padding-bottom:8px}.mine>div{font-size:14px}.start .orb{width:48px;margin-bottom:10px}.ideas{margin-top:14px}}
+@media(max-width:600px){.wrap{height:calc(100dvh - 58px)}}

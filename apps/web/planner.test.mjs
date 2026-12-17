@@ -143,3 +143,20 @@ global.fetch=async (url,options)=>{
 const greeting=await multilingual("analysis","Hey")
 assert.equal((await greeting.json()).chat,"How can I help?")
 console.log("Conversational reply passed")
+
+global.fetch=async (url,options)=>{
+  if(String(url).includes("supabase.co"))return Response.json({id:"tester"})
+  assert.match(String(url),/streamGenerateContent/)
+  assert.equal(JSON.parse(options.body).contents.length,3)
+  const bytes=new TextEncoder().encode([{thought:true,text:"hidden"},{text:"Hi "},{text:"there 👋"}].map(part=>
+    "data: "+JSON.stringify({candidates:[{content:{parts:[part]}}]})+"\n\n").join(""))
+  return new Response(new ReadableStream({start(c){
+    for(const b of bytes)c.enqueue(Uint8Array.of(b))
+    c.close()
+  }}),{headers:{"Content-Type":"text/event-stream"}})
+}
+const streamed=await POST(new Request("http://localhost/planner",{method:"POST",headers:{authorization:"Bearer test"},body:JSON.stringify({kind:"analysis",question:"Help",stream:true,context:[{question:"Hey",answer:"Hi"}]})}))
+const lines=(await streamed.text()).trim().split("\n").map(line=>JSON.parse(line))
+assert.equal(lines[0].text,"Hi ")
+assert.equal(lines.at(-1).result.chat,"Hi there 👋")
+console.log("Streaming checks passed")
