@@ -2,7 +2,7 @@
 import {spokenSummary} from "./spoken.mjs"
 import Voice from "./Voice"
 import {useEffect, useRef, useState} from "react"
-import {FileSpreadsheet, History, ArrowUpRight, Lightbulb, Sparkles, ArrowUp, Trash2, X} from "lucide-react"
+import {FileSpreadsheet, History, ArrowUpRight, TrendingUp, ChartNoAxesCombined, Percent, BookOpen, Sparkles, ArrowUp, Trash2, X} from "lucide-react"
 import {db} from "./Workspace"
 import {detect,localScenario,wantsScenario} from "./languages.mjs"
 import {plan, analyze, formatValue} from "./insights.mjs"
@@ -11,8 +11,7 @@ import styles from "./Copilot.module.css"
 const prompts=[
   "Which products have the highest margin?",
   "Compare profit over the last 30 days",
-  "Show the revenue trend over 7 days",
-  "Show revenue and find our sales target document"
+  "Show the revenue trend over 7 days"
 ]
 
 async function post(path,body,headers={}){
@@ -33,6 +32,7 @@ async function evidence(w,question){
 }
 
 function Chart({report,light}){
+  const [broken,fail]=useState(false)
   const ref=useRef(null)
   useEffect(()=>{
     let chart,observer,cancelled=false
@@ -51,19 +51,20 @@ function Chart({report,light}){
       })
       observer=new ResizeObserver(()=>chart.resize())
       observer.observe(ref.current)
-    })
+    }).catch(()=>{if(!cancelled)fail(true)})
     return ()=>{cancelled=true;observer?.disconnect();chart?.dispose()}
   },[report,light])
   return <div>
     <h2>{report.caption}</h2>
-    <div className={styles.plot} ref={ref}/>
-    <details><summary>View figures</summary>
+    <div hidden={broken} className={styles.plot} ref={ref}/>
+    <details open={broken||undefined}><summary>View figures</summary>
       {report.points.map(p=><div className={styles.line} key={p.name}><span>{p.name}</span><strong>{formatValue(report.metric,p.value)}</strong></div>)}
     </details>
   </div>
 }
 
-export default function Copilot({data,workspace,batch,file,light,onSimulate}){
+export default function Copilot({data,workspace,batch,file,light,onSimulate,onImport}){
+  const historyDialog=useRef(null)
   const [selected,select]=useState(null)
   const [turns,setTurns]=useState([]),[input,setInput]=useState(""),[pending,setPending]=useState(false)
   const [notice,setNotice]=useState(""),[gemini,enable]=useState(false),[docs,toggle]=useState(false)
@@ -91,7 +92,7 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate}){
     event?.preventDefault()
     const question=(spoken||input).trim()
     if(spoken)setInput(spoken)
-    if(!question||pending)return
+    if(!question||pending||(!spoken&&form.current.querySelector("[data-capturing]")))return
     const hypothetical=wantsScenario(question)
     setPending(true);setNotice("")
     const warnings=[]
@@ -115,9 +116,9 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate}){
         onSimulate(params,voiceTurn?.language||detect(question),warnings.join(" ")||"Local analysis",voiceTurn)
         return
       }
-      const params=plan(question,turns[0]?.params,suggestion)
+      const params=plan(question,current?.params,suggestion)
       if(docs)params.docs=true
-      if(params.follow)params.scope=turns[0]?.report.scope||[]
+      if(params.follow)params.scope=current?.report.scope||[]
       const report=analyze(data,question,params)
       let source=null
       if(params.docs){
@@ -155,31 +156,19 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate}){
     setInput(q)
     form.current.querySelector("textarea").focus()
   }
+  const t=current
   return <div className={styles.wrap}>
-   <div className={styles.column}>
-    <article className={styles.compose}>
-      <h2><Sparkles/> Ask about your business</h2>
-      <form onSubmit={submit} ref={form}>
-        <textarea aria-label="Business question" placeholder="Ask about sales, compare profits or try a pricing change…" rows={2}
-          disabled={pending} value={input} maxLength={500} onChange={e=>setInput(e.target.value)}
-          onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();form.current.requestSubmit()}}}/>
-        <Voice workspace={workspace} limit={500} pending={pending} onQuestion={(text,token)=>submit(null,text,token)}
-          turn={current===turns[0]?current?.voiceTurn:undefined} reply={spokenSummary(current)}>
-          <button className={styles.send} disabled={pending||!input.trim()}>{pending?"Working…":"Ask"}<ArrowUp/></button>
-        </Voice>
-      </form>
-      {workspace&&<div className={styles.actions}>
-        <button type="button" aria-pressed={docs} onClick={()=>toggle(!docs)}>Include documents</button>
-        <button type="button" aria-pressed={gemini} onClick={()=>enable(!gemini)}>Gemini planner</button>
-      </div>}
-      {gemini&&<p>Submitting sends your question to Google Gemini. Sales rows and retrieved passages stay out of the planner request.</p>}
-      {notice&&<p role="status">{notice}</p>}
-    </article>
+    <div className={styles.top}>
+      <span title={data.length?data[0].day+" – "+data.at(-1).day:undefined}><FileSpreadsheet/>{file||(!workspace?"Nova Retail · Demo":"No sales report")}</span>
+      {!data.length&&onImport&&<button className="secondary" onClick={onImport}>Import sales</button>}
+      {!!turns.length&&<button className="secondary" onClick={()=>historyDialog.current.showModal()}><History/> History</button>}
+    </div>
+    {pending&&<div className="loadingReport" role="status"><Sparkles/>{input?"Analyzing your question…":"Updating history…"}<i/><i/></div>}
     <div aria-live="polite">
-      {current&&[current].map(t=><article className={styles.answer} key={t.id}>
+      {current&&!pending&&<article className={styles.answer} key={t.id}>
         <div className={styles.line}><h2>{t.question}</h2><small>{t.engine}</small></div>
         {t.report.range&&<p>{t.report.range}</p>}
-        <div className={styles.summary}>{t.voiceTurn?.language&&t.voiceTurn.language!=="en"&&t.report.total!=null&&<p>{spokenSummary(t)}</p>}{t.report.summary}</div>
+        <div className={styles.summary}><Sparkles/><div>{t.voiceTurn?.language&&t.voiceTurn.language!=="en"&&t.report.total!=null&&<p>{spokenSummary(t)}</p>}{t.report.summary}</div></div>
         {!!t.report.points?.length&&<Chart report={t.report} light={light}/>}
         {t.evidence&&<div className={styles.sources}>
           <h2>Workspace documents</h2>
@@ -190,27 +179,43 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate}){
           </details>)}
         </div>}
         <button className="secondary" onClick={()=>{draft(t.question)}}>Ask again</button>
-      </article>)}
+      </article>}
     </div>
-   </div>
-   <div className={styles.column}>
-    <article className={styles.report}>
-      <h2><FileSpreadsheet/> Active report</h2>
-      <strong>{file||(!workspace?"Nova Retail · Demo":"No sales report")}</strong>
-      {!!data.length&&<p>{data[0].day} – {data.at(-1).day}</p>}
-      <details><summary>How questions work</summary><p>Questions use the full report. Dates count back from the latest sale. Use exact product names. Follow-ups refer to the newest answer.</p></details>
-    </article>
-    <article className={styles.list}>
-      <h2><Lightbulb/> Suggested questions</h2>
-      {prompts.slice(0,workspace?4:3).map(q=><button key={q} disabled={pending} onClick={()=>draft(q)}>{q}<ArrowUpRight/></button>)}
-    </article>
-    {!!turns.length&&<article className={styles.list}>
-      <h2><History/> Recent questions</h2>
-      <p>{saved?"Private history · Latest 20":"Temporary conversation"}</p>
-      <div className={styles.history}>{turns.map(t=><button key={t.id} aria-current={current===t} onClick={()=>{select(t.id);window.scrollTo(0,0)}}>{t.question}</button>)}</div>
-      <button className={styles.clear} disabled={pending} onClick={()=>confirm.current.showModal()}><Trash2/> Clear history</button>
-    </article>}
-   </div>
+
+    <div className={current?styles.dock:styles.start}>
+      {!current&&!pending&&<div className={styles.intro}>
+        <div className={styles.orb} aria-hidden="true"><Sparkles/></div>
+        <h2>What would you like to <span>explore?</span></h2>
+      </div>}
+      <form className={styles.composer} onSubmit={submit} ref={form}>
+        <textarea aria-label="Business question" placeholder={current?"Ask a follow-up…":"Ask about your business…"} rows={2}
+          disabled={pending} value={input} maxLength={500} onChange={e=>setInput(e.target.value)}
+          onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();form.current.requestSubmit()}}}/>
+
+        <Voice workspace={workspace} limit={500} pending={pending} onQuestion={(text,token)=>submit(null,text,token)}
+          tools={workspace&&<>
+            <button type="button" aria-label="Include documents" aria-pressed={docs} onClick={()=>toggle(!docs)}><BookOpen/>Docs</button>
+            <button type="button" aria-label="Gemini planner" aria-pressed={gemini} onClick={()=>enable(!gemini)}><Sparkles/>Gemini</button>
+          </>}
+          turn={current===turns[0]?current?.voiceTurn:undefined} reply={spokenSummary(current)}>
+          <button aria-label="Ask" title="Ask" disabled={pending||!input.trim()}><ArrowUp/></button>
+        </Voice>
+        {gemini&&<small>Gemini receives your question only.</small>}
+      </form>
+      {notice&&<p className={styles.notice} role="status">{notice}</p>}
+      {!data.length&&!current&&<p className={styles.blank}>{onImport?"Import sales for analytics or use Docs to search workspace files.":"Ask an editor to import sales, or use Docs to search workspace files."}</p>}
+      {!!data.length&&!current&&!pending&&<div className={styles.ideas}>
+        {prompts.slice(0,3).map((q,i)=>{
+          const Icon=[Percent,ChartNoAxesCombined,TrendingUp][i]
+          return <button key={q} onClick={()=>draft(q)}><Icon/>{q}<ArrowUpRight/></button>
+        })}
+      </div>}
+    </div>
+    <dialog ref={historyDialog} aria-label="Question history">
+      <section><h2>Recent questions</h2><button className="close" aria-label="Close" onClick={()=>historyDialog.current.close()}><X/></button></section>
+      <div className={styles.history}>{turns.map(item=><button key={item.id} aria-current={current===item} onClick={()=>{select(item.id);historyDialog.current.close();window.scrollTo(0,0)}}>{item.question}</button>)}</div>
+      <button className="secondary" disabled={pending} onClick={()=>{historyDialog.current.close();confirm.current.showModal()}}><Trash2/> Clear history</button>
+    </dialog>
     <dialog ref={confirm} aria-label="Clear conversation">
       <section><h2>Clear your history for this report?</h2><button className="close" aria-label="Close" onClick={()=>confirm.current.close()}><X/></button></section>
       <p>This removes all your saved questions for this report.</p>

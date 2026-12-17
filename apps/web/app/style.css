@@ -1170,3 +1170,8 @@ header h1 {font-size:21px;letter-spacing:-.65px}
  header small{display:none}
  header .theme{margin-left:auto}
 }
+.loadingReport {display:grid;gap:16px;padding:28px;margin:12px 0;background:var(--paper);border-radius:18px;color:var(--muted)}
+.loadingReport i {height:16px;width:85%;border-radius:8px;background:var(--tint)}
+.loadingReport i:last-child {width:58%}
+.empty {text-align:center;padding:clamp(28px,6vw,84px)}
+.empty>svg {color:var(--brand);width:30px;height:30px;margin-bottom:12px}

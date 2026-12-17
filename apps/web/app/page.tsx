@@ -592,16 +592,18 @@ function Dashboard({ account }: { account: Account }) {
           </button>
         </header>
         <main>
-          {view === 6 ? (
-            busy ? <p role="status">Loading report…</p> : !data.length ?
-              <article className="empty"><h2>Import sales to simulate changes</h2><p>Use Import sales in the sidebar to add a report.</p></article> :
+          {(view===5 || view===6) && busy ? <div className="loadingReport" role="status">Loading report…<i/><i/></div>
+          : (view===5||view===6)&&err&&!data.length ? <article className="empty" role="alert"><h2>Report unavailable</h2><button onClick={()=>load()}>Retry</button></article>
+          : view===6&&!data.length ? <article className="empty"><Database/><h2>Add sales to start a simulation</h2>{viewer?<p>Ask an editor to import a report.</p>:<button onClick={()=>dialog.current?.showModal()}>Import sales</button>}</article>
+          : view === 6 ? (
               <Simulation data={data} file={file} workspace={space?.id}
                 state={scenarioState?.data===data?scenarioState.value:null}
                 update={(value)=>saveScenarios({data,value})}/>
           ) : view === 5 ? (
-            busy ? <p role="status">Loading report…</p> :
+
               <Copilot key={batch || file || "demo"} data={data}
                 workspace={space?.id} batch={batch} file={file} light={light}
+                onImport={viewer?undefined:()=>{error("");dialog.current?.showModal()}}
                 onSimulate={(params,language,source,voiceTurn)=>{
                   const previous=scenarioState?.data===data?scenarioState.value:null
                   saveScenarios({data,value:{expenses:"",saved:[],...previous,params,language,source,voiceTurn}})
@@ -691,14 +693,12 @@ function Dashboard({ account }: { account: Account }) {
               )}
               {err && !dialog.current?.open && <p role="alert">{err}</p>}
               {busy ? (
-                <p role="status">Loading sales…</p>
+                <div className="loadingReport" role="status">Loading sales…<i/><i/></div>
               ) : space && !data.length && !err ? (
                 <article className="empty">
-                  <h2>Welcome to {space.name}</h2>
+                  <Database/><h2>Welcome to {space.name}</h2>{!viewer&&<button onClick={()=>dialog.current?.showModal()}>Import sales</button>}
                   <p>
-                    {viewer
-                      ? "An editor or owner can import sales here."
-                      : "Select Import sales to add your first sales report."}
+                    {viewer && "An editor or owner can import sales here."}
                   </p>
                 </article>
               ) : !rows.length ? (

@@ -223,14 +223,11 @@ export default function Simulation({ data, file, workspace, state, update }) {
             </button>
           )}
         </div>
-        <p>
-          English · മലയാളം · Manglish · हिन्दी · தமிழ்{" "}
-          {useAI && "· Apply sends your question to Gemini."}
-        </p>
+        {useAI&&<p>Apply sends your question to Gemini.</p>}
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            apply(question);
+            if(!e.currentTarget.querySelector("[data-capturing]")) apply(question);
           }}
         >
           <input
@@ -241,13 +238,14 @@ export default function Simulation({ data, file, workspace, state, update }) {
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="What if prices rise by 15% and sales volume drops by 5%?"
           />
+        <Voice workspace={workspace} limit={300} pending={pending} turn={state?.voiceTurn}
+          onQuestion={(text,token)=>{setQuestion(text);apply(text,token)}}
+          reply={after.safe?[labels[1],money(after.revenue),labels[2],money(after.gross),labels[3],display("margin",after.margin)].join(". "):""}>
           <button disabled={!question.trim() || pending}>
             {pending ? "Working…" : "Apply"} <ArrowRight />
           </button>
+        </Voice>
         </form>
-        <Voice workspace={workspace} limit={300} pending={pending} turn={state?.voiceTurn}
-          onQuestion={(text,token)=>{setQuestion(text);apply(text,token)}}
-          reply={after.safe?[labels[1],money(after.revenue),labels[2],money(after.gross),labels[3],display("margin",after.margin)].join(". "):""}/>
         <div className={s.buttons}>
           {examples.map((q) => (
             <button

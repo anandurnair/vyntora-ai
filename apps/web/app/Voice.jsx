@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Mic, Square, Volume2 } from "lucide-react";
+import { Mic, Square, Volume2, SlidersHorizontal, X, ArrowUp } from "lucide-react";
 import { record } from "./record";
 import { detect } from "./languages.mjs";
 import styles from "./Voice.module.css";
@@ -25,7 +25,7 @@ const errors = {
 };
 
 export default function Voice({
-  children,
+  children, tools,
   onQuestion,
   pending,
   reply,
@@ -180,47 +180,40 @@ export default function Voice({
       stop("Microphone unavailable. Check browser permissions.");
     }
   }
+  useEffect(()=>{
+    if(status!=="Stopped.")return
+    const timeout=setTimeout(()=>say(""),1400)
+    return ()=>clearTimeout(timeout)
+  },[status])
+  const settings=useRef(null)
+  const capture=mode && mode!=="Speaking"
   return (
     <div className={styles.voice}>
-      <div>
-        <button
-          type="button"
-          className="secondary"
-          disabled={pending && !mode}
-          aria-pressed={!!mode}
-          onClick={() =>
-            mode ? stop("Stopped.") : automatic ? autoListen() : listen()
-          }
-        >
-          {mode ? (
-            <>
-              <Square />
-              Stop
-            </>
-          ) : (
-            <>
-              <Mic />
-              Speak
-            </>
-          )}
-        </button>
-        {mode === "Recording" && (
-          <button type="button" onClick={() => mic.current?.finish()}>
-            Send now
+      <div className={styles.bar}>
+        {!capture && tools}
+        {capture && <strong data-capturing className={styles.live}><i/>{mode}</strong>}
+        <div className={styles.right}>
+          {reply && !mode && <button aria-label="Read aloud" title="Read aloud" type="button" disabled={pending} onClick={()=>read(reply)}><Volume2/></button>}
+          {!mode && <button type="button" title="Voice settings" aria-label="Voice settings" onClick={()=>settings.current.showModal()}><SlidersHorizontal/></button>}
+          <button type="button" disabled={pending&&!mode} aria-pressed={!!mode}
+            aria-label={mode?"Stop":"Speak"} title={mode?"Stop":"Speak"}
+            onClick={()=>mode?stop("Stopped."):automatic?autoListen():listen()}>
+            {mode?<Square/>:<Mic/>}
           </button>
-        )}
-        {fallback && automatic && !mode && (
-          <button
-            type="button"
-            className="secondary"
-            disabled={pending}
-            onClick={listen}
-          >
-            Try browser voice
-          </button>
-        )}
-        <details>
-          <summary>Voice settings</summary>
+          {mode==="Recording"&&<button className={styles.primary} type="button" aria-label="Send now" title="Send now" onClick={()=>mic.current?.finish()}><ArrowUp/></button>}
+          {!capture&&children}
+        </div>
+      </div>
+      <div role="status" className={styles.status}>
+        {mode&&<span className={capture?styles.sr:undefined}>{mode}</span>}
+        {status && <span>{status}</span>}
+        {fallback && automatic && !mode && <button type="button" disabled={pending} onClick={listen}>Try browser voice</button>}
+      </div>
+      {turn?.transcript && turn.query!==turn.transcript && <details><summary>Voice transcript</summary>{turn.transcript}</details>}
+      <small>{automatic?"Audio auto-sends to Gemini after a pause or 28s.":"Voice auto-sends via your browser and may be processed online."}</small>
+      <dialog ref={settings} aria-label="Voice settings">
+        <section><h2>Voice settings</h2><button type="button" className="close" aria-label="Close" onClick={()=>settings.current.close()}><X/></button></section>
+        <label>Microphone language
           <select
             aria-label="Microphone language"
             disabled={!!mode || pending}
@@ -238,40 +231,10 @@ export default function Voice({
             <option value="hi-IN">हिन्दी</option>
             <option value="ta-IN">தமிழ்</option>
           </select>
-        </details>
-        {reply && !mode && (
-          <button
-            type="button"
-            disabled={pending}
-            className="secondary"
-            onClick={() => read(reply)}
-          >
-            <Volume2 />
-            Read aloud
-          </button>
-        )}
-        {children}
-      </div>
-      <small>
-        {automatic
-          ? "Auto language · Audio goes to Gemini after a pause or 28s. Stop cancels. Replies play aloud."
-          : "Voice auto-sends and reads replies aloud. Your browser may process audio online."}
-        {!workspace &&
-          " Sign in and select a workspace for automatic language detection."}
-      </small>
-      {turn?.transcript && (
-        <small>
-          Heard “{turn.transcript}”{" "}
-          {turn.query !== turn.transcript && (
-            <> · Interpreted as “{turn.query}”</>
-          )}
-        </small>
-      )}
-      <div role="status">
-        {mode}
-        {mode && status ? " · " : ""}
-        {status}
-      </div>
+        </label>
+        <p>{automatic?"Gemini detects the language. Stop cancels recording.":"Choose the language you speak."} Voice replies play aloud.</p>
+        {!workspace&&<p>Sign in to a workspace for automatic language detection.</p>}
+      </dialog>
     </div>
-  );
+  )
 }
