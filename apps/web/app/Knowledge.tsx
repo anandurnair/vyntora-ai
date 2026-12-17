@@ -1,4 +1,5 @@
 "use client";
+import {Paged} from "./Pagination"
 import { useEffect, useRef, useState } from "react";
 import { FileText, Upload, Search, Trash2, BookOpen, X } from "lucide-react";
 import { db, type Account } from "./Workspace";
@@ -208,7 +209,7 @@ export default function Knowledge({ account }: { account: Account }) {
               <p>Text PDF, TXT or Markdown · 2 MB max</p>
             </>
           )}
-          {docs.map((d) => (
+          <Paged compact items={docs}>{page=>page.map((d) => (
             <div className="kbdoc" key={d.id}>
               {d.filename}
               {canEdit && (
@@ -225,7 +226,7 @@ export default function Knowledge({ account }: { account: Account }) {
                 </button>
               )}
             </div>
-          ))}
+          ))}</Paged>
         </article>
       </div>
       <dialog ref={confirmation} aria-label="Delete document">

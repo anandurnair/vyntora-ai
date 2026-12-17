@@ -1,4 +1,5 @@
 "use client"
+import {Paged} from "./Pagination"
 import {spokenSummary} from "./spoken.mjs"
 import Voice from "./Voice"
 import {useEffect, useRef, useState} from "react"
@@ -58,7 +59,7 @@ function Chart({report,light}){
     <h2>{report.caption}</h2>
     <div hidden={broken} className={styles.plot} ref={ref}/>
     <details open={broken||undefined}><summary>View figures</summary>
-      {report.points.map(p=><div className={styles.line} key={p.name}><span>{p.name}</span><strong>{formatValue(report.metric,p.value)}</strong></div>)}
+      <Paged compact items={report.points}>{page=>page.map(p=><div className={styles.line} key={p.name}><span>{p.name}</span><strong>{formatValue(report.metric,p.value)}</strong></div>)}</Paged>
     </details>
   </div>
 }
@@ -213,7 +214,7 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate,onIm
     </div>
     <dialog ref={historyDialog} aria-label="Question history">
       <section><h2>Recent questions</h2><button className="close" aria-label="Close" onClick={()=>historyDialog.current.close()}><X/></button></section>
-      <div className={styles.history}>{turns.map(item=><button key={item.id} aria-current={current===item} onClick={()=>{select(item.id);historyDialog.current.close();window.scrollTo(0,0)}}>{item.question}</button>)}</div>
+      <div className={styles.history}><Paged compact key={turns[0]?.id} items={turns}>{page=>page.map(item=><button key={item.id} aria-current={current===item} onClick={()=>{select(item.id);historyDialog.current.close();window.scrollTo(0,0)}}>{item.question}</button>)}</Paged></div>
       <button className="secondary" disabled={pending} onClick={()=>{historyDialog.current.close();confirm.current.showModal()}}><Trash2/> Clear history</button>
     </dialog>
     <dialog ref={confirm} aria-label="Clear conversation">

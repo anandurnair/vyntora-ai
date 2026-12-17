@@ -15,14 +15,14 @@
 .composer textarea::placeholder{color:var(--muted)}
 .composer>small{color:var(--muted)}
 .ideas{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:22px}
-.ideas button,.history button{background:var(--paper);color:var(--text);border:1px solid var(--line);padding:18px;text-align:left;border-radius:16px;line-height:1.5;align-items:flex-start;flex-direction:column;position:relative}
+.ideas button,.history>button{background:var(--paper);color:var(--text);border:1px solid var(--line);padding:18px;text-align:left;border-radius:16px;line-height:1.5;align-items:flex-start;flex-direction:column;position:relative}
 .ideas button svg:first-child{color:var(--brand);background:var(--tint);padding:7px;width:32px;height:32px;border-radius:10px}
 .ideas button:nth-child(2) svg:first-child{color:var(--positive);background:var(--good)}
 .ideas button:last-child svg:first-child{color:#7743c7;background:#f0eaff}
 .ideas button svg:last-child {position:absolute;top:18px;right:16px;color:var(--muted)}
-.ideas button:hover,.history button:hover,.history button[aria-current=true]{background:var(--tint);border-color:var(--brand)}
+.ideas button:hover,.history>button:hover,.history>button[aria-current=true]{background:var(--tint);border-color:var(--brand)}
 .history{display:grid;gap:6px;max-height:55vh;overflow:auto;padding:5px;margin:14px 0}
-.history button{padding:10px;border-radius:9px}
+.history>button{padding:10px;border-radius:9px}
 .answer{border-radius:20px;padding:24px}
 .line h2{font-size:19px}
 .answer p {margin:6px 0}

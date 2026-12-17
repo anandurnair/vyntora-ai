@@ -1,4 +1,5 @@
 "use client";
+import {Paged} from "./Pagination"
 import { createClient, type User } from "@supabase/supabase-js";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -514,7 +515,7 @@ export function Accounts({
                   {message}
                   <hr />
                   <h2>Workspaces</h2>
-                  {spaces.map((item) => (
+                  <Paged compact items={spaces}>{page=>page.map((item) => (
                     <button
                       key={item.id}
                       className="secondary switcher"
@@ -526,7 +527,7 @@ export function Accounts({
                       <small>{item.role}</small>
                       {item.id === active ? "✓" : <ChevronRight />}
                     </button>
-                  ))}
+                  ))}</Paged>
                   <footer>
                     <button
                       className="secondary"

@@ -14,9 +14,6 @@ import {
   Moon,
   Upload,
   Layers,
-  IndianRupee,
-  ChartNoAxesCombined,
-  Percent,
   Package,
   Database,
   PanelLeftClose,
@@ -173,28 +170,8 @@ const itemIcons: Record<string, typeof Package> = {
   "Link hub": Usb,
   "Pulse band": Activity,
 };
-function Spark({ values, color }: { values: number[]; color: string }) {
-  const series = values.slice(-30);
-  if (series.length < 2) return null;
-  const low = Math.min(...series),
-    range = Math.max(...series) - low || 1;
-  const points = series
-    .map((v, i) =>
-      [(96 * i) / (series.length - 1), 31 - (28 * (v - low)) / range].join(","),
-    )
-    .join(" ");
-  return (
-    <svg className="spark" viewBox="0 0 96 36" aria-hidden>
-      <polyline
-        points={points}
-        fill="none"
-        stroke={color}
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
+import {Paged} from "./Pagination"
+import DataPage from "./DataPage"
 import {
   Accounts,
   AccountButton,
@@ -334,6 +311,7 @@ function Dashboard({ account }: { account: Account }) {
       choose("");
       period(f ? 0 : 30);
       dialog.current?.close();
+      pick(undefined);
     } catch (e) {
       if (!task.signal.aborted)
         error(e instanceof Error ? e.message : "Failed to load data");
@@ -384,7 +362,7 @@ function Dashboard({ account }: { account: Account }) {
 
   const [view, go] = useState(0),
     [mini, collapse] = useState(false);
-  const title = ["Sales overview", "Sales trends", "Products", "Categories", "Knowledge", "Business copilot", "Business simulation"][view];
+  const title = ["Sales overview", "Sales trends", "Products", "Categories", "Knowledge", "Business copilot", "Business simulation","Data management"][view];
   useEffect(() => { document.title = title + " · Vyntora" }, [title]);
   const drawer = useRef<HTMLDialogElement>(null),
     help = useRef<HTMLDialogElement>(null);
@@ -414,7 +392,7 @@ function Dashboard({ account }: { account: Account }) {
       ][sort.column];
     return sort.dir * (value(a) - value(b));
   }
-  const daily = group(rows, "day");
+
   const prior = metric(-days);
   const compare =
     days &&
@@ -443,10 +421,10 @@ function Dashboard({ account }: { account: Account }) {
       </>
     );
   }
-  function exportData() {
+  function exportData(full:boolean) {
     const csv = [
       "date,product,category,units,price,cost",
-      ...rows.map((r) =>
+      ...(full?data:rows).map((r) =>
         [
           r.day,
           ...[r.product, r.category].map(
@@ -515,29 +493,10 @@ function Dashboard({ account }: { account: Account }) {
           </button>
         ),
       )}
-      <h3>Data</h3>
-      <button
-        title="Import sales"
-        disabled={viewer || busy}
-        onClick={() => {
-          drawer.current?.close();
-          error("");
-          dialog.current?.showModal();
-        }}
-      >
-        <Database />
-        <span>Import sales</span>
-      </button>
-      <button
-        title="Export CSV"
-        disabled={!rows.length}
-        onClick={() => {
-          exportData();
-          drawer.current?.close();
-        }}
-      >
-        <Download />
-        <span>Export CSV</span>
+      <h3>Workspace</h3>
+      <button title="Data management" aria-label="Data management" aria-current={view===7?"page":undefined}
+        onClick={()=>{go(7);drawer.current?.close();window.scrollTo(0,0)}}>
+        <Database/><span>Data management</span>
       </button>
       <button
         className="help"
@@ -593,7 +552,11 @@ function Dashboard({ account }: { account: Account }) {
           </button>
         </header>
         <main>
-          {(view===5 || view===6) && busy ? <div className="loadingReport" role="status">Loading report…<i/><i/></div>
+          {view===7 ? <DataPage workspace={space.id} active={batch} file={file} total={data.length} filtered={rows.length}
+            filter={[cat,days?"Last "+days+" days":""].filter(Boolean).join(" · ")} viewer={viewer} busy={busy}
+            error={dialog.current?.open?"":err} open={()=>{error("");pick(undefined);dialog.current?.showModal()}}
+            load={id=>load(undefined,id)} download={exportData} overview={()=>{go(0);order({column:2,dir:-1});window.scrollTo(0,0)}}/>
+          : (view===5 || view===6) && busy ? <div className="loadingReport" role="status">Loading report…<i/><i/></div>
           : (view===5||view===6)&&err&&!data.length ? <article className="empty" role="alert"><h2>Report unavailable</h2><button onClick={()=>load()}>Retry</button></article>
           : view===6&&!data.length ? <article className="empty"><Database/><h2>Add sales to start a simulation</h2>{viewer?<p>Ask an editor to import a report.</p>:<button onClick={()=>dialog.current?.showModal()}>Import sales</button>}</article>
           : view === 6 ? (
@@ -707,20 +670,10 @@ function Dashboard({ account }: { account: Account }) {
               ) : (
                 <>
                   <div className="stats">
-                    {[IndianRupee, ChartNoAxesCombined, Percent, Package].map(
-                      (Icon, i) => (
-                        <article key={i}>
-                          <div className="key">
-                            <Icon color={colors[i]} />
-                            {
-                              [
-                                "Revenue",
-                                "Gross profit",
-                                "Gross margin",
-                                "Units sold",
-                              ][i]
-                            }
-                          </div>
+                    {["Revenue","Gross profit","Gross margin","Units sold"].map(
+                      (name, i) => (
+                        <article key={name}>
+                          <div className="key">{name}</div>
                           <b>
                             {
                               [
@@ -733,18 +686,6 @@ function Dashboard({ account }: { account: Account }) {
                           </b>
                           <div className="delta">
                             {change(i)}
-                            <Spark
-                              color={colors[i]}
-                              values={daily.map(
-                                (d) =>
-                                  [
-                                    d.revenue,
-                                    d.profit,
-                                    parseFloat(d.margin) || 0,
-                                    d.units,
-                                  ][i],
-                              )}
-                            />
                           </div>
                         </article>
                       ),
@@ -841,7 +782,8 @@ function Dashboard({ account }: { account: Account }) {
                         })),
                       )}
                     />
-                    <div
+                    <Paged key={JSON.stringify([batch,view,cat,days,sort])} items={group(rows,by).sort(compareRow)}>
+                      {page=><div
                       className="scroll"
                       tabIndex={0}
                       aria-label="Sales breakdown"
@@ -889,9 +831,7 @@ function Dashboard({ account }: { account: Account }) {
                           </tr>
                         </thead>
                         <tbody>
-                          {group(rows, by)
-                            .sort(compareRow)
-                            .map((x) => (
+                          {page.map((x) => (
                               <tr key={x.name}>
                                 <td>
                                   <div className="product">
@@ -923,7 +863,8 @@ function Dashboard({ account }: { account: Account }) {
                             ))}
                         </tbody>
                       </table>
-                    </div>
+                    </div>}
+                    </Paged>
                   </article>
                 </>
               )}
@@ -1032,10 +973,6 @@ function Dashboard({ account }: { account: Account }) {
                 [
                   "Period changes",
                   "The selected period ends on the latest sales date in the file. Changes compare the previous period of equal length. Margin changes are in percentage points (pp).",
-                ],
-                [
-                  "Mini charts",
-                  "Each line shows up to 30 recorded days on its own scale.",
                 ],
               ].map(([k, v]) => (
                 <div key={k}>

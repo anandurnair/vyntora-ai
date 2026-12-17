@@ -406,19 +406,6 @@ mark svg {
   height: 14px;
   stroke-width: 2.4;
 }
-.spark {
-  width: 33%;
-  height: auto;
-  max-width: 94px;
-  position: absolute;
-  top: 17px;
-  right: 19px;
-}
-@container (max-width:204px) {
-  .spark {
-    display: none;
-  }
-}
 .charts {
   grid-template-columns: minmax(0, 2fr) minmax(325px, 1fr);
 }

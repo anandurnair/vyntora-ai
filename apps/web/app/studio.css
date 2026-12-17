@@ -373,3 +373,33 @@ article h2 {
   background: var(--tint);
   border-radius: 17px;
 }
+.paging,.paging>div,.paging label,.dataAction>div,.reportLine,.reportHistory h2{display:flex;align-items:center;gap:10px}
+.paging {justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px;margin-top:12px;color:var(--muted);font-size:12px;container-type:inline-size}
+#products .paging{margin:0;padding:14px 20px;background:var(--paper)}
+.paging>div{gap:3px}
+.paging b{padding-inline:7px;white-space:nowrap;color:var(--ink)}
+.paging button,.paging select,.dataAction select {background:var(--paper);color:var(--text);border:1px solid var(--line);min-height:34px;font-size:12px;padding:0 7px;border-radius:9px}
+.paging button{width:34px;justify-content:center}
+.paging button:hover:enabled{color:var(--brand);background:var(--tint)}
+.paging button:disabled{opacity:.35}
+@container(max-width:440px){.paging>div{width:100%;justify-content:center}}
+.dataPage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;overflow-wrap:anywhere}
+.dataAction{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:24px}
+.dataAction>svg,.reportLine>svg{width:42px;height:42px;background:var(--tint);color:var(--brand);padding:11px;border-radius:12px}
+.dataAction:nth-child(2)>svg,.reportLine>svg{color:var(--positive);background:var(--good)}
+.dataAction p{margin:0 0 10px}
+.dataAction>div,.dataAction>button{margin-top:auto;flex-wrap:wrap;max-width:100%}
+.dataAction select{max-width:100%;min-height:40px;padding-inline:12px}
+.reportHistory{grid-column:1/-1}
+.reportHistory h2{margin-bottom:16px}
+.reportLine{padding:13px 0;border-top:1px solid var(--line);gap:14px}
+.reportLine p{margin:3px 0 0;font-size:12px}
+.reportLine button{margin-left:auto;flex:none}
+.reportLine strong {font-weight:580;font-size:14px}
+@media(max-width:780px){
+.dataPage{grid-template-columns:minmax(0,1fr);gap:14px}
+.dataPage article{padding:17px}
+.reportLine{gap:8px}
+.reportLine>svg{display:none}
+.reportLine button{padding-inline:10px;font-size:12px}
+}
