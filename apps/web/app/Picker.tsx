@@ -1,10 +1,13 @@
+import { useState, useCallback } from "react";
 import * as Select from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp, type LucideIcon } from "lucide-react";
 
 type Option = { value: string; label: string; description?: string };
 type Props = {
   name: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
+  disabled?: boolean;
+  field?: string;
   options: Option[];
   value: string;
   onChange: (value: string) => void;
@@ -14,28 +17,33 @@ type Props = {
 export default function Picker({
   name,
   icon: Icon,
+  disabled, field,
   options,
   value,
   onChange,
   className = "",
 }: Props) {
+  const [container, setContainer] = useState<HTMLDialogElement | null>(null);
+  const attach = useCallback((el: HTMLButtonElement | null) => {
+    if (el) setContainer(el.closest("dialog"));
+  }, []);
   const selected = options.find((o) => o.value === value);
   return (
-    <Select.Root value={value} onValueChange={onChange}>
-      <Select.Trigger
+    <Select.Root disabled={disabled} name={field} value={value} onValueChange={onChange}>
+      <Select.Trigger ref={attach}
         className={"picker " + className}
         aria-label={name}
         title={selected?.label}
       >
-        <Icon className="leading" />
+        {Icon && <Icon className="leading" />}
         <span className="selection">{selected?.label}</span>
         <Select.Icon asChild>
           <ChevronDown className="chevron" />
         </Select.Icon>
       </Select.Trigger>
-      <Select.Portal>
+      <Select.Portal container={container ?? undefined}>
         <Select.Content
-          className="popup"
+          className="popup" onEscapeKeyDown={e=>e.stopPropagation()}
           position="popper"
           sideOffset={7}
           collisionPadding={12}

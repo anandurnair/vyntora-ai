@@ -1,3 +1,4 @@
+import Picker from "./Picker";
 import { useEffect, useRef, useState } from "react";
 import { Download, FileSpreadsheet, X } from "lucide-react";
 import { workspaceFetch } from "./Workspace";
@@ -7,7 +8,7 @@ type Props = {
   workspace:string; busy:boolean; err:string; clear:()=>void;
   close:()=>void; save:(file:File, mapping:string)=>void;
 };
-const labels = ["Date", "Product", "Category", "Units", "Unit price", "Unit cost"];
+const labels = ["Date", "Product", "Category", "Units", "Unit price (₹)", "Unit cost (₹)"];
 
 async function readSheet(link:string, signal:AbortSignal) {
   const url = new URL(link.trim());
@@ -44,6 +45,14 @@ export default function ImportSales({workspace,busy,err,clear,close,save}:Props)
   const [problem,warn] = useState("");
   const job = useRef<AbortController|null>(null);
   useEffect(()=>()=>job.current?.abort(),[]);
+  const raw = preview?.sample[preview.mapping[0]]?.trim() || "";
+  const parts = raw.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+  const format = order || (parts ? (Number(parts[2])>12 ? "mdy:" : "dmy:") : "iso");
+  const iso = parts && format!=="iso"
+    ? [parts[3],parts[format==="dmy:"?2:1].padStart(2,"0"),parts[format==="dmy:"?1:2].padStart(2,"0")].join("-")
+    : raw.split(/[T ]/)[0];
+  const date = new Date(iso+"T00:00:00Z");
+  const validDate = !isNaN(date.getTime()) && date.toISOString().slice(0,10)===iso;
   const ready = preview && !preview.mapping.includes(-1) && new Set(preview.mapping).size===6;
   async function review(){
     clear(); warn(""); check(true);
@@ -67,36 +76,42 @@ export default function ImportSales({workspace,busy,err,clear,close,save}:Props)
     e.preventDefault();
     if(busy||checking)return;
     if(!preview)void review();
-    else if(ready&&file)save(file,order+preview.mapping.join(","));
+    else if(ready&&validDate&&file)save(file,(format==="iso"?"":format)+preview.mapping.join(","));
   }}>
     <section><h2 id="import-title">{preview?"Match columns":"Import sales"}</h2>
       <button className="close" type="button" aria-label="Close import" disabled={busy} onClick={close}><X/></button>
     </section>
     {preview?<>
-      <p>{file?.name} · Check the first row. Only these six fields will be saved in {workspace}.</p>
+      <p>{file?.name} · Review the first row before saving to {workspace}.</p>
       <div className="columnMap">{labels.map((label,i)=>{
         const value=preview.mapping[i];
         return <label key={label}>{label}
-          <select disabled={busy} value={value} aria-label={label} onChange={e=>{
-            clear();
-            const mapping=preview.mapping.slice();
-            mapping[i]=Number(e.target.value);
-            show({...preview,mapping});
-          }}>
-            <option value={-1}>Choose a column</option>
-            {preview.header.map((h,j)=><option key={j} value={j}>{j+1}. {h||"Untitled"}</option>)}
-          </select>
+          <Picker name={label} disabled={busy} value={String(value)}
+            options={[{value:"-1",label:"Choose a column"},...preview.header.map((h,j)=>({
+              value:String(j),label:h||"Untitled",description:"Column "+(j+1)+" · "+(preview.sample[j]||"Empty")
+            }))]}
+            onChange={v=>{
+              clear();
+              const mapping=preview.mapping.slice();
+              mapping[i]=Number(v);
+              if(i===0)setOrder("");
+              show({...preview,mapping});
+            }}/>
           <small>{value<0?"Required":preview.sample[value]||"Empty cell"}</small>
         </label>
       })}</div>
       <label className="dateOrder">Date format
-        <select disabled={busy} value={order} onChange={e=>{clear();setOrder(e.target.value);}}>
-          <option value="">YYYY-MM-DD or Excel date</option>
-          <option value="dmy:">Day first · DD/MM/YYYY</option>
-          <option value="mdy:">Month first · MM/DD/YYYY</option>
-        </select>
+        <Picker name="Date format" disabled={busy} value={format}
+          onChange={v=>{clear();setOrder(v)}}
+          options={[
+            {value:"iso",label:"Year first · YYYY-MM-DD",description:"ISO or Excel dates"},
+            {value:"dmy:",label:"Day first · DD/MM/YYYY"},
+            {value:"mdy:",label:"Month first · MM/DD/YYYY"}
+          ]}/>
       </label>
-      <p>{ready?"Use per-unit INR amounts.":"Select six different columns to continue."}</p>
+      <small aria-live="polite" className="dateHint">{!ready?"Select six different columns to continue.":validDate?
+        "First sale date · "+date.toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})+(parts&&Number(parts[1])<=12&&Number(parts[2])<=12?" — check the day and month.":""):
+        "Check the date column and format for row 2."}</small>
     </>:<>
       <section className="sourceTabs">{["File","Paste","Google Sheets"].map(name=>
         <button key={name} type="button" disabled={checking} aria-pressed={mode===name} onClick={()=>{
@@ -122,7 +137,7 @@ export default function ImportSales({workspace,busy,err,clear,close,save}:Props)
       <button type="button" className="secondary" disabled={busy} onClick={()=>{
         if(preview){show(undefined);clear();}else close();
       }}>{preview?"Back":"Cancel"}</button>
-      <button disabled={busy||checking||(preview?!ready:mode==="File"?!file:!text.trim())}>
+      <button disabled={busy||checking||(preview?!ready||!validDate:mode==="File"?!file:!text.trim())}>
         {busy?"Importing…":checking?"Reading…":preview?"Import sales":"Review columns"}
       </button>
     </footer>

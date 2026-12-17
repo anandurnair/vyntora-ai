@@ -574,11 +574,7 @@ export function Accounts({
                 </label>
                 <label>
                   Access
-                  <select name="role">
-                    <option value="viewer">Viewer</option>
-                    <option value="editor">Editor</option>
-                    <option value="remove">Remove access</option>
-                  </select>
+                  <AccessPicker/>
                 </label>
                 <button disabled={busy}>Update access</button>
               </>
@@ -654,4 +650,10 @@ export function Snapshots({
       }))}
     />
   );
+}
+
+function AccessPicker(){
+  const [role,setRole]=useState("viewer");
+  return <Picker name="Workspace access" field="role" value={role} onChange={setRole}
+    options={[{value:"viewer",label:"Viewer"},{value:"editor",label:"Editor"},{value:"remove",label:"Remove access"}]}/>;
 }

@@ -1,4 +1,5 @@
 "use client";
+import Picker from "./Picker";
 import Voice from "./Voice";
 import { useMemo, useRef, useState } from "react";
 import {
@@ -224,21 +225,10 @@ export default function Simulation({ data, file, workspace, state, update }) {
           </h2>
           <label>
             <span className={s.sr}>Response language</span>
-            <select
-              value={choice}
-              onChange={(e) => {
-                choose(e.target.value);
-                if (e.target.value !== "auto")
-                  change(params, expenses, e.target.value);
-              }}
-            >
-              <option value="auto">Auto language</option>
-              {Object.entries(languages).map(([code, words]) => (
-                <option key={code} value={code}>
-                  {code === "manglish" ? "Manglish" : words[0]}
-                </option>
-              ))}
-            </select>
+            <Picker name="Scenario language" value={choice}
+              onChange={v=>{choose(v);if(v!=="auto") change(params,expenses,v)}}
+              options={[{value:"auto",label:"Auto language"},
+                ...Object.entries(languages).map(([value,words])=>({value,label:value==="manglish"?"Manglish":words[0]}))]}/>
           </label>
           {workspace && (
             <button

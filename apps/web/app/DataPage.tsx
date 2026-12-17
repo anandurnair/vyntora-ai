@@ -1,4 +1,5 @@
 "use client";
+import Picker from "./Picker";
 import { useEffect, useState } from "react";
 import {
   Upload,
@@ -97,18 +98,10 @@ export default function DataPage({
         <p>{file || "Select a report to export sales."}</p>
         <div>
           {!!total && (
-            <select
-              aria-label="Export scope"
-              value={full ? "all" : "filtered"}
-              onChange={(e) => choose(e.target.value === "all")}
-            >
-              <option value="all">Full report ({total})</option>
-              {filter && (
-                <option value="filtered">
-                  {filter} ({filtered})
-                </option>
-              )}
-            </select>
+            <Picker name="Export scope" value={full?"all":"filtered"}
+              onChange={v=>choose(v==="all")}
+              options={[{value:"all",label:"Full report ("+total+")"},
+                ...(filter?[{value:"filtered",label:filter+" ("+filtered+")"}]:[])]}/>
           )}
           <button
             disabled={busy || !(full ? total : filtered)}

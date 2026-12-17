@@ -1,4 +1,5 @@
 "use client";
+import Picker from "./Picker";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, Volume2, SlidersHorizontal, X, ArrowUp } from "lucide-react";
 import { record } from "./record";
@@ -215,23 +216,13 @@ export default function Voice({
       <dialog ref={settings} aria-label="Voice settings">
         <section><h2>Voice settings</h2><button type="button" className="close" aria-label="Close" onClick={()=>settings.current.close()}><X/></button></section>
         <label>Microphone language
-          <select
-            aria-label="Microphone language"
-            disabled={!!mode || pending}
-            value={lang}
-            onChange={(e) => {
-              select(e.target.value);
-              setFallback(false);
-            }}
-          >
-            <option value="auto">
-              {workspace ? "Auto · Gemini Audio" : "Browser default"}
-            </option>
-            <option value="en-IN">English (India)</option>
-            <option value="ml-IN">മലയാളം</option>
-            <option value="hi-IN">हिन्दी</option>
-            <option value="ta-IN">தமிழ்</option>
-          </select>
+          <Picker name="Microphone language" disabled={!!mode||pending} value={lang}
+            onChange={v=>{select(v);setFallback(false)}}
+            options={[
+              {value:"auto",label:workspace?"Auto · Gemini Audio":"Browser default"},
+              {value:"en-IN",label:"English (India)"},{value:"ml-IN",label:"മലയാളം"},
+              {value:"hi-IN",label:"हिन्दी"},{value:"ta-IN",label:"தமிழ்"}
+            ]}/>
         </label>
         <p>{automatic?"Gemini detects the language. Stop cancels recording.":"Choose the language you speak."} Voice replies play aloud.</p>
         {!workspace&&<p>Sign in to a workspace for automatic language detection.</p>}

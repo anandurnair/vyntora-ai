@@ -46,3 +46,10 @@ class MappingTests(unittest.TestCase):
             decode_sales(data, order)
         self.assertEqual(decode_sales(data,"dmy:"+order)[0]["day"],"2026-04-03")
         self.assertEqual(decode_sales(data,"mdy:"+order)[0]["day"],"2026-03-04")
+
+    def test_diagnostics(self):
+        for value, field in [("31/02/2026,3,5","date"),("05/01/2026,0,5","Units"),("05/01/2026,3,-2","Unit cost")]:
+            data = f"Ref,Item,Date,Qty,Cost,Category,Price\nX,A,{value},C,10"
+            with self.assertRaises(HTTPException) as caught:
+                decode_sales(data.encode(),"dmy:"+order)
+            self.assertIn(field+" on line 2",caught.exception.detail)

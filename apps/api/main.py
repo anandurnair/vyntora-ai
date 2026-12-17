@@ -109,23 +109,33 @@ def parse(text, mapping=None, preview=False):
             if mapping is not None:
                 row = [row[i] for i in indices]
             day, product, category, units, price, cost = map(str.strip, row)
-            if mapping is not None:
-                if order != "iso" and re.fullmatch(r"\d{1,2}[/.-]\d{1,2}[/.-]\d{4}", day):
-                    fmt = "%d/%m/%Y" if order == "dmy" else "%m/%d/%Y"
-                    day = datetime.strptime(re.sub(r"[.-]", "/", day), fmt).date().isoformat()
-                if re.fullmatch(r"\d{4}-\d{2}-\d{2}[T ].+", day):
-                    day = datetime.fromisoformat(day).date().isoformat()
-                price, cost = (v.removeprefix("₹").strip() for v in (price, cost))
-            valid = (date.fromisoformat(day).isoformat() == day and
-                     all(0 < len(s) <= 60 for s in (product, category)) and
-                     re.fullmatch(r"[1-9][0-9]{0,4}", units) and
-                     all(re.fullmatch(r"[0-9]{1,6}(\.[0-9]{1,2})?", m) for m in (price, cost)))
-            if not valid or len(rows) >= 10000:
-                raise ValueError()
+            line = reader.line_num
+            if len(rows) >= 10000:
+                raise HTTPException(422, "Split the file into reports of up to 10,000 sales.")
+            try:
+                if mapping is not None:
+                    if order != "iso" and re.fullmatch(r"\d{1,2}[/.-]\d{1,2}[/.-]\d{4}", day):
+                        fmt = "%d/%m/%Y" if order == "dmy" else "%m/%d/%Y"
+                        day = datetime.strptime(re.sub(r"[.-]", "/", day), fmt).date().isoformat()
+                    if re.fullmatch(r"\d{4}-\d{2}-\d{2}[T ].+", day):
+                        day = datetime.fromisoformat(day).date().isoformat()
+                    price, cost = (v.removeprefix("₹").strip() for v in (price, cost))
+                if date.fromisoformat(day).isoformat() != day:
+                    raise ValueError()
+            except ValueError:
+                raise HTTPException(422, f"Invalid date on line {line}. Check the date order or use YYYY-MM-DD.")
+            for field, value in (("Product", product), ("Category", category)):
+                if not 0 < len(value) <= 60:
+                    raise HTTPException(422, f"{field} on line {line} must contain 1–60 characters.")
+            if not re.fullmatch(r"[1-9][0-9]{0,4}", units):
+                raise HTTPException(422, f"Units on line {line} must be a whole number from 1 to 99,999.")
+            for field, value in (("Unit price", price), ("Unit cost", cost)):
+                if not re.fullmatch(r"[0-9]{1,6}(\.[0-9]{1,2})?", value):
+                    raise HTTPException(422, f"{field} on line {line} must be 0 to 999999.99 without commas.")
             rows.append(dict(day=day, product=product, category=category, units=int(units),
                              price=int(Decimal(price)*100), cost=int(Decimal(cost)*100)))
     except (ValueError, csv.Error):
-        raise HTTPException(422, f"Check fields near line {reader.line_num}. Maximum 10,000 rows.")
+        raise HTTPException(422, f"Check the CSV quoting near line {reader.line_num}.")
     if not rows or sum(r["units"]*max(r["price"],r["cost"]) for r in rows)>2**53-1:
         raise HTTPException(422, "Empty file or total exceeds supported range.")
     return sorted(rows, key=lambda r:r["day"])

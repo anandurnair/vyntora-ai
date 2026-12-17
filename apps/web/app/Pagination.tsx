@@ -1,4 +1,5 @@
 "use client";
+import Picker from "./Picker";
 import { useState, type ReactNode } from "react";
 import {
   ChevronLeft,
@@ -30,15 +31,9 @@ export function Pagination({
       {resize && (
         <label>
           Rows{" "}
-          <select
-            aria-label="Rows per page"
-            value={size}
-            onChange={(e) => resize(Number(e.target.value))}
-          >
-            {[10, 25, 50].map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
+          <Picker name="Rows per page" value={String(size)}
+            onChange={v=>resize(Number(v))}
+            options={["10","25","50"].map(value=>({value,label:value}))}/>
         </label>
       )}
       <div>
