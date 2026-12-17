@@ -1,4 +1,5 @@
 "use client"
+import {normalizeQuestion,lastAnalysis,canUseChat} from "./conversation.mjs"
 import {Paged} from "./Pagination"
 import {spokenSummary} from "./spoken.mjs"
 import Voice from "./Voice"
@@ -94,17 +95,20 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate,onIm
     const question=(spoken||input).trim()
     if(spoken)setInput(spoken)
     if(!question||pending||(!spoken&&form.current.querySelector("[data-capturing]")))return
-    const hypothetical=wantsScenario(question)
+    const normalized=normalizeQuestion(question)
+    const hypothetical=wantsScenario(normalized)
+    const previous=lastAnalysis(turns,current)
+    const local=plan(question,previous?.params)
     setPending(true);setNotice("")
     const warnings=[]
     try{
       let suggestion={},engine="Local analysis"
-      if(gemini){
+      if(gemini&&!local.chat&&!(previous&&local.follow&&!hypothetical)){
         try{
           const {data:{session}}=await db.auth.getSession()
           if(!session)throw Error("Sign in again.")
           suggestion=await post("/planner",{question,kind:hypothetical?"scenario":"analysis"},{Authorization:"Bearer "+session.access_token})
-          engine="Gemini planner · "+suggestion.model
+          engine="Gemini · "+suggestion.model
           if(suggestion.scenario){
             onSimulate(suggestion.scenario.params,voiceTurn?.language||suggestion.scenario.language,engine,voiceTurn)
             return
@@ -112,14 +116,19 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate,onIm
         }catch(e){warnings.push(e.message+" Using local analysis.")}
       }
       if(hypothetical){
-        const params=localScenario(question)
+        const params=localScenario(normalized)
         if(!params){setNotice("Please specify each percentage change or use Simulation.");return}
         onSimulate(params,voiceTurn?.language||detect(question),warnings.join(" ")||"Local analysis",voiceTurn)
         return
       }
-      const params=plan(question,current?.params,suggestion)
-      if(docs)params.docs=true
-      if(params.follow)params.scope=current?.report.scope||[]
+      const params=plan(question,previous?.params,suggestion)
+      if(!params.chat&&suggestion.chat&&!docs&&canUseChat(normalized,params)){
+        params.chat=suggestion.chat
+        params.metric=null
+      }
+      if(params.chat)engine=local.chat?"Vyntora":"Gemini · "+suggestion.model
+      else if(docs)params.docs=true
+      if(params.follow)params.scope=previous?.report.scope||[]
       const report=analyze(data,question,params)
       let source=null
       if(params.docs){
@@ -179,7 +188,7 @@ export default function Copilot({data,workspace,batch,file,light,onSimulate,onIm
             <summary>[{i+1}] {h.filename} · p. {h.page}</summary><p>{h.passage}</p>
           </details>)}
         </div>}
-        <button className="secondary" onClick={()=>{draft(t.question)}}>Ask again</button>
+        {!t.params.chat&&<button className="secondary" onClick={()=>{draft(t.question)}}>Ask again</button>}
       </article>}
     </div>
 

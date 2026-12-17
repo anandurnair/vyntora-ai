@@ -1,3 +1,4 @@
+import {normalizeQuestion,conversation} from "./conversation.mjs"
 const labels = {profit:"Gross profit", revenue:"Revenue", units:"Units sold", margin:"Gross margin"}
 const dayMs = 86400000
 const amount = new Intl.NumberFormat("en-IN",{maximumFractionDigits:2})
@@ -9,10 +10,12 @@ export function formatValue(metric,n){
 }
 
 export function plan(question,previous={},suggestion={}){
-  const q=question.toLowerCase()
-  const follow=/^(and |what about|how about|same |now |break |by |compare |instead|show (it|that)|why\b)/.test(q)
+  const q=normalizeQuestion(question)
+  const chat=conversation(question)
+  if(chat)return {chat,metric:null,docs:false}
+  const follow=/^(?:last \d+ days?|last (week|month)|for (the )?(last )?\d+ days?|what about|how about|which one|and |same |now |break |by |compare |instead|show (it|that)|why(?:[?!. ]*$| (?:did|is|was|are) (?:it|that|this|my|our|profit|sales|revenue|margin)\b))/.test(q)
   const base=follow?previous:{}
-  const metric=/margin/.test(q)?"margin":/profit|earnings/.test(q)?"profit":/units|quantity|volume/.test(q)?"units":/revenue|sales|turnover/.test(q)?"revenue":null
+  const metric=/margin/.test(q)?"margin":/profit|earnings/.test(q)?"profit":/units|quantity|volume/.test(q)?"units":/revenue|sales|turnover|how (?:is|s) (?:my|our|the) business|business overview|business doing/.test(q)?"revenue":null
   const group=/categor/.test(q)?"category":/products?|item|sku/.test(q)?"product":/trend|daily|over time/.test(q)?"day":null
   const period=q.match(/\b(\d+)\s*days?\b/)
   const month=/last month|previous month/.test(q)
@@ -46,7 +49,8 @@ function matches(q,name){
 }
 const iso=t=>new Date(t).toISOString().slice(0,10)
 export function analyze(data,question,p){
-  if(!p.metric)return {summary:p.docs?"":"Ask about revenue, profit, margin, units sold or a workspace document."}
+  if(p.chat)return {summary:p.chat}
+  if(!p.metric)return {summary:p.docs?"":conversation(question)||"Could you clarify what you’d like to check? For example, “How did sales change last week?”"}
   if(!data.length)return {summary:"Import sales to analyze a report."}
   const {days,metric,group}=p
   if(![0,7,30,90,-1].includes(days)||/\b(20\d\d|yesterday|today|forecast|next month|last year|quarter)\b/i.test(question))

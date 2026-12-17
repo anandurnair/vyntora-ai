@@ -65,8 +65,9 @@ export async function POST(request:Request){
           systemInstruction:{parts:[{text:"Respond entirely in "+languages[language][0]+". Explain this hypothetical business scenario in under 90 words. Use only the provided figures in INR. Distinguish gross profit from operating profit. Mention one risk and one specific next step. No markdown. No forecasts."}]},
           generationConfig:{temperature:0.2}
         }:{
+        ...(!onlyScenario && {systemInstruction:{parts:[{text:"You are Vyntora, a friendly business assistant. Understand typos, informal phrasing and mixed languages. Reply in the user’s language. For casual conversation, definitions, or general advice, answer directly in concise plain text. Ask a short clarification if needed. You cannot see the user’s data. Never invent report figures, documents or completed actions. Use analyze_report for workspace facts. Use simulate_changes only for explicit hypothetical percentage changes. If a hypothetical lacks a percentage, ask for it in plain language."}]}}),
         tools:[{functionDeclarations:tools}],
-        toolConfig:{functionCallingConfig:{mode:"ANY",allowedFunctionNames:tools.map(t=>t.name)}}})
+        toolConfig:{functionCallingConfig:onlyScenario?{mode:"ANY",allowedFunctionNames:["simulate_changes"]}:{mode:"AUTO"}}})
       })
     })
     const started=Date.now()
@@ -135,7 +136,13 @@ export async function POST(request:Request){
       return Response.json({model,explanation:explanation.slice(0,1500)})
     }
     const call=result.candidates?.[0]?.content?.parts?.find((p:any)=>p.functionCall)?.functionCall
+    if(!call&&!onlyScenario){
+      const chat=result.candidates?.[0]?.content?.parts?.filter((part:any)=>!part.thought&&typeof part.text==="string").map((part:any)=>part.text).join(" ").trim()
+      if(chat)return Response.json({model,chat:chat.slice(0,1800)})
+    }
     if(call?.name==="simulate_changes"&&call.args){
+      if(!onlyScenario&&!/[%٪]|percent|per cent|ശതമാനം|प्रतिशत|சதவீதம்/i.test(body.question))
+        return Response.json({model,chat:"What change would you like to test? For example, “Raise prices by 5%.”"})
       const scenario=validatePlan(call.args,body.question)
       if(!scenario)return error("Please specify the direction and whole percentage of each change.",422)
       return Response.json({model,scenario})

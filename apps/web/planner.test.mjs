@@ -132,3 +132,14 @@ detected={language:"ml",transcript:"",query:""}
 assert.equal((await audio(clip)).status,422)
 assert.match(spokenSummary({voiceTurn:{language:"ml"},report:{metric:"profit",total:500},params:{}}),/ലാഭം/)
 console.log("Audio checks passed")
+
+global.fetch=async (url,options)=>{
+  if(String(url).includes("supabase.co"))return Response.json({id:"tester"})
+  const payload=JSON.parse(options.body)
+  assert.equal(payload.toolConfig.functionCallingConfig.mode,"AUTO")
+  assert.equal(payload.contents.length,1)
+  return Response.json({candidates:[{content:{parts:[{thought:true,text:"internal"},{text:"How can I help?"}]}}]})
+}
+const greeting=await multilingual("analysis","Hey")
+assert.equal((await greeting.json()).chat,"How can I help?")
+console.log("Conversational reply passed")
